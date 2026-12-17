@@ -1,0 +1,196 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model CoupleSpace {
+  id              String   @id @default(cuid())
+  name            String   @default("我们的小世界")
+  inviteCode      String   @unique
+  anniversaryDate String?
+  loveDate        String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  members        User[]
+  wishes         Wish[]
+  sharedItems    SharedItem[]
+  importantDates ImportantDate[]
+  memories       Memory[]
+  secretPlans    SecretGiftPlan[]
+  assets         UploadedAsset[]
+}
+
+model User {
+  id              String   @id @default(cuid())
+  username        String   @unique
+  passwordHash    String
+  nickname        String
+  avatarUrl       String?
+  birthday        String?
+  bio             String?
+  themePreference String   @default("system")
+  spaceId         String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  space             CoupleSpace?     @relation(fields: [spaceId], references: [id], onDelete: SetNull)
+  wishes            Wish[]
+  sharedItems       SharedItem[]
+  importantDates    ImportantDate[]  @relation("DateCreator")
+  birthdayForDates  ImportantDate[]  @relation("DateSubject")
+  memories          Memory[]
+  givenSecretPlans  SecretGiftPlan[] @relation("SecretGiver")
+  targetSecretPlans SecretGiftPlan[] @relation("SecretRecipient")
+  uploadedAssets    UploadedAsset[]
+}
+
+model Wish {
+  id           String    @id @default(cuid())
+  spaceId      String
+  ownerId      String
+  title        String
+  coverImage   String?
+  images       String    @default("[]")
+  priceMin     Float?
+  priceMax     Float?
+  links        String    @default("[]")
+  category     String    @default("日常小物")
+  desireLevel  String    @default("MODERATE") // SLIGHT | MODERATE | STRONG | OBSESSED
+  needType     String    @default("GIFT")     // DAILY | GIFT | UPGRADE | SHARED | INSPO
+  status       String    @default("WISHING")  // WISHING | PAUSED | FULFILLED
+  specs        String?
+  reason       String?
+  expectedDate String?
+  visibility   String    @default("PARTNER")  // PARTNER | PRIVATE
+  fulfilledAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  space       CoupleSpace      @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  owner       User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  secretPlans SecretGiftPlan[]
+  memories    Memory[]
+
+  @@index([spaceId, ownerId, status])
+}
+
+model SecretGiftPlan {
+  id              String    @id @default(cuid())
+  spaceId         String
+  giverId         String
+  recipientId     String
+  targetWishId    String?
+  giftTitle       String
+  giftImage       String?
+  stage           String    @default("SAVED") // SAVED | PLANNED | PURCHASED | DELIVERED
+  plannedDate     String?
+  actualPrice     Float?
+  purchaseChannel String?
+  purchaseUrl     String?
+  occasionId      String?
+  secretNote      String?
+  deliveredAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  space      CoupleSpace    @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  giver      User           @relation("SecretGiver", fields: [giverId], references: [id], onDelete: Cascade)
+  recipient  User           @relation("SecretRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  targetWish Wish?          @relation(fields: [targetWishId], references: [id], onDelete: SetNull)
+  occasion   ImportantDate? @relation(fields: [occasionId], references: [id], onDelete: SetNull)
+
+  @@index([spaceId, giverId, stage])
+}
+
+model SharedItem {
+  id              String    @id @default(cuid())
+  spaceId         String
+  creatorId       String
+  title           String
+  imageUrl        String?
+  category        String    @default("居家日用")
+  estimatedBudget Float?
+  actualSpend     Float?
+  purchaseUrl     String?
+  priority        String    @default("NORMAL")  // URGENT | NORMAL | DREAM
+  status          String    @default("PENDING") // PENDING | SAVING | COMPLETED
+  notes           String?
+  completedAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  space   CoupleSpace @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  creator User        @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+
+  @@index([spaceId, status])
+}
+
+model ImportantDate {
+  id            String   @id @default(cuid())
+  spaceId       String
+  creatorId     String
+  title         String
+  dateStr       String
+  type          String   @default("CUSTOM") // BIRTHDAY | WEDDING | LOVE | VALENTINE | FESTIVAL | CUSTOM
+  isRecurring   Boolean  @default(true)
+  relatedUserId String?
+  budgetHint    Float?
+  notes         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  space       CoupleSpace      @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  creator     User             @relation("DateCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+  relatedUser User?            @relation("DateSubject", fields: [relatedUserId], references: [id], onDelete: SetNull)
+  secretPlans SecretGiftPlan[]
+  memories    Memory[]
+
+  @@index([spaceId])
+}
+
+model Memory {
+  id            String   @id @default(cuid())
+  spaceId       String
+  wishId        String?
+  authorId      String
+  title         String
+  achievedDate  String
+  photos        String   @default("[]")
+  giverType     String   @default("PARTNER") // PARTNER | SELF | TOGETHER
+  giverName     String?
+  occasionId    String?
+  occasionTitle String?
+  message       String?
+  reflection    String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  space    CoupleSpace    @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  wish     Wish?          @relation(fields: [wishId], references: [id], onDelete: SetNull)
+  author   User           @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  occasion ImportantDate? @relation(fields: [occasionId], references: [id], onDelete: SetNull)
+
+  @@index([spaceId, achievedDate])
+}
+
+model UploadedAsset {
+  id           String   @id @default(cuid())
+  filename     String   @unique
+  originalName String
+  mimeType     String
+  size         Int
+  uploaderId   String
+  spaceId      String
+  scope        String   @default("SPACE") // SPACE | SECRET
+  createdAt    DateTime @default(now())
+
+  space    CoupleSpace @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  uploader User        @relation(fields: [uploaderId], references: [id], onDelete: Cascade)
+
+  @@index([filename])
+}

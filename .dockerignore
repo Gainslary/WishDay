@@ -1,0 +1,14 @@
+node_modules
+.next
+out
+storage
+.git
+.env
+.env.*
+!.env.example
+.appisle
+appisle.dsl.json
+koudai
+*.db
+*.db-journal
+.DS_Store

@@ -1,0 +1,23 @@
+services:
+  wishday:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: wishday-app
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      DATABASE_URL: "file:/app/storage/wishday.db"
+      UPLOAD_DIR: "/app/storage/uploads"
+      AUTH_SECRET: "${AUTH_SECRET:?请在 .env 中配置至少 32 位的 AUTH_SECRET}"
+      SETUP_ACCESS_KEY: "${SETUP_ACCESS_KEY:-}"
+      NEXT_PUBLIC_DEMO_MODE: "${NEXT_PUBLIC_DEMO_MODE:-false}"
+      AUTO_SEED: "${AUTO_SEED:-false}"
+    volumes:
+      - ./storage:/app/storage
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
