@@ -46,10 +46,9 @@ yarn-error.log*
 /prisma/*.db-shm
 /out/
 
-# personal deployment
+# local deployment metadata
 /.appisle/
 /appisle.dsl.json
-/koudai/
 
 # typescript
 *.tsbuildinfo
