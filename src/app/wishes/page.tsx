@@ -69,23 +69,38 @@ export default function MyWishesPage() {
   return (
     <AppShell>
       <div className="space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold text-ink tracking-tight">
-              我的心愿
-            </h1>
-            <p className="text-sm text-ink-secondary mt-1">
-              记录生活里想拥有、想改善或期待收到的每一件物品
-            </p>
+        <div className="flex items-center justify-between gap-4">
+          <h1 className="text-2xl font-semibold tracking-tight">我的心愿</h1>
+          <div className="flex p-0.5 rounded-xl bg-soft border border-line">
+            <button
+              type="button"
+              onClick={() => setView("grid")}
+              className={`p-1.5 rounded-lg cursor-pointer transition-colors ${
+                view === "grid"
+                  ? "bg-surface text-ink shadow-xs"
+                  : "text-ink-tertiary hover:text-ink"
+              }`}
+              aria-label="卡片视图"
+            >
+              <LayoutGrid className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setView("list")}
+              className={`p-1.5 rounded-lg cursor-pointer transition-colors ${
+                view === "list"
+                  ? "bg-surface text-ink shadow-xs"
+                  : "text-ink-tertiary hover:text-ink"
+              }`}
+              aria-label="列表视图"
+            >
+              <List className="w-4 h-4" />
+            </button>
           </div>
-          <Button type="button" onClick={() => setFormOpen(true)}>
-            <Plus className="w-4 h-4" />
-            <span>记一个心愿</span>
-          </Button>
         </div>
 
         {/* 状态标签 + 视图切换 + 搜索筛选 */}
-        <div className="card-surface rounded-2xl p-4 space-y-3">
+        <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-1.5">
               {[
@@ -98,10 +113,10 @@ export default function MyWishesPage() {
                   key={tab.value}
                   type="button"
                   onClick={() => setStatus(tab.value)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
+                  className={`filter-tab ${
                     status === tab.value
-                      ? "bg-terracotta text-white"
-                      : "bg-soft text-ink-secondary hover:text-ink"
+                      ? "bg-terracotta text-on-accent"
+                      : "text-ink-secondary hover:bg-soft hover:text-ink"
                   }`}
                 >
                   {tab.label}
@@ -109,57 +124,32 @@ export default function MyWishesPage() {
               ))}
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex w-full md:w-auto gap-2 items-center">
+              <div className="relative flex-1 md:w-64">
+                <Search className="size-4 text-ink-tertiary absolute left-3.5 top-3" />
+                <Input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  aria-label="搜索心愿"
+                  placeholder="搜索名称、规格或备注"
+                  className="pl-10"
+                />
+              </div>
               <Button
                 type="button"
                 variant="secondary"
-                size="sm"
                 onClick={() => setShowFilters((v) => !v)}
+                aria-expanded={showFilters}
               >
-                <SlidersHorizontal className="w-3.5 h-3.5" />
-                <span>筛选排序</span>
+                <SlidersHorizontal className="size-4" />
+                筛选排序
               </Button>
-              <div className="flex p-0.5 rounded-xl bg-soft border border-line">
-                <button
-                  type="button"
-                  onClick={() => setView("grid")}
-                  className={`p-1.5 rounded-lg cursor-pointer transition-colors ${
-                    view === "grid"
-                      ? "bg-surface text-ink shadow-xs"
-                      : "text-ink-tertiary hover:text-ink"
-                  }`}
-                  aria-label="卡片视图"
-                >
-                  <LayoutGrid className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setView("list")}
-                  className={`p-1.5 rounded-lg cursor-pointer transition-colors ${
-                    view === "list"
-                      ? "bg-surface text-ink shadow-xs"
-                      : "text-ink-tertiary hover:text-ink"
-                  }`}
-                  aria-label="列表视图"
-                >
-                  <List className="w-4 h-4" />
-                </button>
-              </div>
             </div>
           </div>
 
-          <div className="relative">
-            <Search className="w-4 h-4 text-ink-tertiary absolute left-3.5 top-3" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="搜索物品名称、规格或备注..."
-              className="pl-10"
-            />
-          </div>
-
           {showFilters && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-line">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <Select value={category} onChange={(e) => setCategory(e.target.value)}>
                 <option value="ALL">全部分类</option>
                 {WISH_CATEGORIES.map((c) => (
@@ -198,7 +188,7 @@ export default function MyWishesPage() {
 
         {/* 列表展示 */}
         {loading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="wish-grid">
             <SkeletonCard />
             <SkeletonCard />
             <SkeletonCard />
@@ -225,7 +215,7 @@ export default function MyWishesPage() {
             }
           />
         ) : view === "grid" ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="wish-grid">
             {wishes.map((w) => (
               <WishCard
                 key={w.id}

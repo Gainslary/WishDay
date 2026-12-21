@@ -1,37 +1,25 @@
 import React from "react";
+import Image from "next/image";
 
 export function BrandMark({ className = "w-8 h-8" }: { className?: string }) {
   return (
-    <svg
-      viewBox="0 0 40 40"
-      fill="none"
-      className={className}
-      aria-hidden="true"
-    >
-      <rect
-        x="2"
-        y="2"
-        width="36"
-        height="36"
-        rx="11"
-        className="fill-terracotta-soft stroke-terracotta/30"
-        strokeWidth="1.5"
-      />
-      <path
-        d="M11.5 20.5c0-4.694 3.806-8.5 8.5-8.5s8.5 3.806 8.5 8.5V29h-17v-8.5z"
-        className="fill-surface stroke-terracotta"
-        strokeWidth="1.9"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M14.5 14.5L20 10l5.5 4.5"
-        className="stroke-terracotta"
-        strokeWidth="1.9"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle cx="20" cy="21" r="2.6" className="fill-sage" />
+    <svg viewBox="0 0 40 40" className={className} aria-hidden="true">
+      <path className="fill-terracotta" d="M3 18.4c0-2.6.8-4.2 2.9-6L15.8 4a6.5 6.5 0 0 1 8.4 0l9.9 8.4c2.1 1.8 2.9 3.4 2.9 6V30a7 7 0 0 1-7 7H10a7 7 0 0 1-7-7Z" />
+      <path className="fill-on-accent" d="M20 30c-1.2-.9-8-5.3-8-10.1 0-4.8 5.7-6.1 8-2.3 2.3-3.8 8-2.5 8 2.3 0 4.8-6.8 9.2-8 10.1Z" />
     </svg>
+  );
+}
+
+export function WishdayCats({ className }: { className: string }) {
+  return (
+    <Image
+      loading="eager"
+      src="/wishday-cats.webp"
+      alt=""
+      width={1200}
+      height={800}
+      className={className}
+    />
   );
 }
 

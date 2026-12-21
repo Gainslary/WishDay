@@ -1,5 +1,6 @@
 "use client";
 
+import { ProductImport, useProductImport } from "@/components/product-import";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   CheckCircle2,
@@ -62,12 +63,18 @@ export default function SharedListPage() {
   const [editing, setEditing] = useState<SharedItemDTO | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const [title, setTitle] = useState("");
-  const [imageUrl, setImageUrl] = useState("");
+  const importer = useProductImport("SPACE");
+  const { product, pending, linkTitle } = importer;
+  const [manualTitle, setTitle] = useState<string>();
+  const title = manualTitle ?? product.title ?? "";
+  const [manualImageUrl, setImageUrl] = useState<string>();
+  const imageUrl = manualImageUrl ?? product.coverImage ?? "";
   const [category, setCategory] = useState<string>(SHARED_CATEGORIES[0]);
-  const [estimatedBudget, setEstimatedBudget] = useState("");
+  const [manualEstimatedBudget, setEstimatedBudget] = useState<string>();
+  const estimatedBudget = manualEstimatedBudget ?? product.price?.toString() ?? "";
   const [actualSpend, setActualSpend] = useState("");
-  const [purchaseUrl, setPurchaseUrl] = useState("");
+  const [manualPurchaseUrl, setPurchaseUrl] = useState<string>();
+  const purchaseUrl = manualPurchaseUrl ?? product.url ?? "";
   const [priority, setPriority] = useState("NORMAL");
   const [status, setStatus] = useState("PENDING");
   const [notes, setNotes] = useState("");
@@ -98,14 +105,19 @@ export default function SharedListPage() {
     return () => window.removeEventListener("wishday:refresh", handler);
   }, [fetchItems]);
 
+  const closeForm = () => {
+    importer.change("");
+    setModalOpen(false);
+  };
+
   const openCreate = () => {
     setEditing(null);
-    setTitle("");
-    setImageUrl("");
+    setTitle(undefined);
+    setImageUrl(undefined);
     setCategory(SHARED_CATEGORIES[0]);
-    setEstimatedBudget("");
+    setEstimatedBudget(undefined);
     setActualSpend("");
-    setPurchaseUrl("");
+    setPurchaseUrl(undefined);
     setPriority("NORMAL");
     setStatus("PENDING");
     setNotes("");
@@ -146,11 +158,12 @@ export default function SharedListPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) return;
+    const name = title.trim() || (purchaseUrl === product.url ? linkTitle : "");
+    if (pending || saving || !name) return;
     setSaving(true);
     try {
       const payload = {
-        title: title.trim(),
+        title: name,
         imageUrl: imageUrl.trim() || null,
         category,
         estimatedBudget: estimatedBudget ? Number(estimatedBudget) : null,
@@ -174,7 +187,7 @@ export default function SharedListPage() {
         return;
       }
       showToast(editing ? "已更新共同物品" : "已加入共同生活清单");
-      setModalOpen(false);
+      closeForm();
       fetchItems();
     } finally {
       setSaving(false);
@@ -229,7 +242,7 @@ export default function SharedListPage() {
         </div>
 
         {/* 轻量预算概览 + 筛选 */}
-        <div className="card-surface rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-2">
             {[
               { value: "ALL", label: "全部" },
@@ -239,10 +252,10 @@ export default function SharedListPage() {
                 key={tab.value}
                 type="button"
                 onClick={() => setStatusFilter(tab.value)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-medium cursor-pointer transition-colors ${
+                className={`filter-tab ${
                   statusFilter === tab.value
-                    ? "bg-terracotta text-white"
-                    : "bg-soft text-ink-secondary hover:text-ink"
+                    ? "bg-terracotta text-on-accent"
+                    : "text-ink-secondary hover:bg-soft hover:text-ink"
                 }`}
               >
                 {tab.label}
@@ -423,18 +436,21 @@ export default function SharedListPage() {
 
       <Modal
         open={modalOpen}
-        onClose={() => setModalOpen(false)}
+        onClose={closeForm}
         title={editing ? "编辑共同物品" : "添加共同添置物品"}
         subtitle="共同生活清单由双方一起维护，与秘密送礼计划完全独立"
       >
         <form onSubmit={handleSubmit} className="space-y-4">
+          {!editing && <ProductImport state={importer} mode="shared" />}
           <div>
-            <FieldLabel required>物品名称</FieldLabel>
+            <FieldLabel required={!linkTitle || purchaseUrl !== product.url}>物品名称</FieldLabel>
             <Input
+              onPaste={editing ? undefined : importer.pasteInTitle}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="例如：极简卧室投影仪 / 洗碗机耗材"
-              required
+              placeholder={purchaseUrl === product.url && linkTitle || "例如：极简卧室投影仪 / 洗碗机耗材"}
+              maxLength={120}
+              required={!linkTitle || purchaseUrl !== product.url}
             />
           </div>
 
@@ -554,13 +570,13 @@ export default function SharedListPage() {
             <Button
               type="button"
               variant="secondary"
-              onClick={() => setModalOpen(false)}
+              onClick={closeForm}
             >
               取消
             </Button>
-            <Button type="submit" disabled={saving}>
+            <Button type="submit" disabled={saving || pending}>
               <ShoppingBag className="w-4 h-4" />
-              <span>{saving ? "保存中..." : "保存共同物品"}</span>
+              <span>{saving ? "保存中..." : pending ? "正在识别…" : !title.trim() && linkTitle && purchaseUrl === product.url ? "先存链接" : "保存共同物品"}</span>
             </Button>
           </div>
         </form>

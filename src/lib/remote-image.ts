@@ -1,27 +1,11 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { fetchPublicResource } from "./public-resource";
 import {
   ensureUploadDir,
   generateAssetFilename,
   getSafeExtForMime,
 } from "./storage";
-
-const MAX_REMOTE_IMAGE_BYTES = 8 * 1024 * 1024;
-
-function isPrivateHost(hostname: string): boolean {
-  const h = hostname.toLowerCase();
-  if (
-    h === "localhost" ||
-    h === "127.0.0.1" ||
-    h === "0.0.0.0" ||
-    h === "::1" ||
-    h.endsWith(".local") ||
-    h.endsWith(".internal")
-  ) {
-    return true;
-  }
-  return /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.)/.test(h);
-}
 
 export interface DownloadedRemoteImage {
   url: string;
@@ -30,53 +14,31 @@ export interface DownloadedRemoteImage {
   size: number;
 }
 
-/**
- * 尝试将电商 CDN 外部封面图下载到本地持久化目录，彻底解决防盗链 403 与外链失效问题。
- * 失败时返回 null，调用方可优雅回退到原始 URL。
- */
+// 排除 CDN 以图片 MIME 返回的错误页面。
+function matchesImageType(body: Buffer, ext: string) {
+  switch (ext) {
+    case ".jpg": return body.readUInt16BE(0) === 0xffd8;
+    case ".png": return body.readUInt32BE(0) === 0x89504e47;
+    case ".gif": return /^GIF8[79]a/.test(body.toString("ascii", 0, 6));
+    case ".webp": return body.toString("ascii", 0, 4) === "RIFF" && body.toString("ascii", 8, 12) === "WEBP";
+    default: return false;
+  }
+}
+
 export async function downloadRemoteImageToLocal(
-  imageUrl: string
+  imageUrl: string,
+  signal: AbortSignal = AbortSignal.timeout(5000)
 ): Promise<DownloadedRemoteImage | null> {
   try {
-    const parsed = new URL(imageUrl);
-    if (!["http:", "https:"].includes(parsed.protocol) || isPrivateHost(parsed.hostname)) {
-      return null;
-    }
+    const { body, contentType } = await fetchPublicResource(new URL(imageUrl), "image", signal);
+    const mimeType = contentType.split(";")[0].trim().toLowerCase();
+    const ext = getSafeExtForMime(mimeType);
+    if (!ext || body.length <= 200 || !matchesImageType(body, ext)) return null;
 
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5000);
-    try {
-      const res = await fetch(parsed.toString(), {
-        signal: controller.signal,
-        redirect: "follow",
-        headers: {
-          "User-Agent":
-            "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1",
-          Accept: "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
-        },
-      });
-      if (!res.ok) return null;
-
-      const rawMime = (res.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
-      const ext = getSafeExtForMime(rawMime);
-      if (!ext) return null;
-
-      const buf = Buffer.from(await res.arrayBuffer());
-      if (buf.length <= 200 || buf.length > MAX_REMOTE_IMAGE_BYTES) return null;
-
-      const dir = await ensureUploadDir();
-      const filename = generateAssetFilename(ext);
-      await fs.writeFile(path.join(dir, filename), buf);
-
-      return {
-        url: `/api/uploads/${filename}`,
-        filename,
-        mimeType: rawMime,
-        size: buf.length,
-      };
-    } finally {
-      clearTimeout(timer);
-    }
+    const dir = await ensureUploadDir();
+    const filename = generateAssetFilename(ext);
+    await fs.writeFile(path.join(dir, filename), body, { signal });
+    return { url: `/api/uploads/${filename}`, filename, mimeType, size: body.length };
   } catch {
     return null;
   }

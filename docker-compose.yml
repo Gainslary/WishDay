@@ -12,6 +12,7 @@ services:
       UPLOAD_DIR: "/app/storage/uploads"
       AUTH_SECRET: "${AUTH_SECRET:?请在 .env 中配置至少 32 位的 AUTH_SECRET}"
       SETUP_ACCESS_KEY: "${SETUP_ACCESS_KEY:-}"
+      WISHDAY_FAKE_IP_PROXY: "${WISHDAY_FAKE_IP_PROXY:-false}"
       NEXT_PUBLIC_DEMO_MODE: "${NEXT_PUBLIC_DEMO_MODE:-false}"
       AUTO_SEED: "${AUTO_SEED:-false}"
     volumes:

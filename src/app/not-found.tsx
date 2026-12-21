@@ -11,7 +11,7 @@ export default function NotFound() {
       </p>
       <Link
         href="/"
-        className="mt-6 inline-flex items-center justify-center h-10 px-5 rounded-xl bg-terracotta text-white text-sm font-medium hover:bg-terracotta-hover transition-colors"
+        className="mt-6 inline-flex items-center justify-center h-10 px-5 rounded-xl bg-terracotta text-on-accent text-sm font-medium hover:bg-terracotta-hover transition-colors"
       >
         回到我们的小世界
       </Link>

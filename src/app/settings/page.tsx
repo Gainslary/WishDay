@@ -379,7 +379,7 @@ export default function SettingsPage() {
           <h2 className="text-base font-semibold text-ink">外观主题</h2>
           <div className="grid grid-cols-3 gap-3">
             {[
-              { value: "light" as ThemeMode, label: "暖白浅色", icon: Sun },
+              { value: "light" as ThemeMode, label: "雾白浅色", icon: Sun },
               { value: "dark" as ThemeMode, label: "暖炭深色", icon: Moon },
               { value: "system" as ThemeMode, label: "跟随系统", icon: Monitor },
             ].map((item) => {

@@ -3,34 +3,37 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --bg-canvas: #faf7f2;
+  --bg-canvas: #f8f9fc;
   --bg-surface: #ffffff;
-  --bg-soft: #f3ece2;
-  --bg-muted: #eae2d6;
-  --text-primary: #26211d;
-  --text-secondary: #6b625a;
-  --text-tertiary: #9b9188;
-  --border-subtle: #e7dfd3;
-  --border-strong: #d5c9b9;
-  --accent-primary: #c86d51;
-  --accent-primary-hover: #b55b40;
-  --accent-primary-soft: #f8eae4;
-  --accent-sage: #5d7f6b;
-  --accent-sage-soft: #e9f1ec;
-  --accent-secret: #8b6b43;
-  --accent-secret-soft: #f5ede1;
-  --shadow-card: 0 4px 20px -6px rgba(38, 33, 29, 0.06);
-  --shadow-float: 0 14px 36px -10px rgba(38, 33, 29, 0.12);
+  --bg-soft: #eff2f7;
+  --bg-muted: #e4e9f1;
+  --bg-sky: #eaf2fb;
+  --text-primary: #283243;
+  --text-secondary: #535f71;
+  --text-tertiary: #626d80;
+  --border-subtle: #e2e6ed;
+  --border-strong: #cbd2dd;
+  --accent-primary: #b84159;
+  --accent-primary-hover: #a8344c;
+  --accent-primary-soft: #fcecf0;
+  --accent-sage: #336f63;
+  --accent-sage-soft: #e5f4ef;
+  --accent-secret: #745685;
+  --accent-secret-soft: #f2edf8;
+  --on-accent: #ffffff;
+  --shadow-float: 0 12px 44px -12px rgb(45 61 93 / 12%);
 }
 
 html.dark {
+  color-scheme: dark;
   --bg-canvas: #161412;
   --bg-surface: #201c19;
   --bg-soft: #292420;
   --bg-muted: #332d28;
+  --bg-sky: #292420;
   --text-primary: #f3efea;
   --text-secondary: #b1a89e;
-  --text-tertiary: #7d746b;
+  --text-tertiary: #a49a91;
   --border-subtle: #322c27;
   --border-strong: #453d36;
   --accent-primary: #d98266;
@@ -40,7 +43,7 @@ html.dark {
   --accent-sage-soft: #1f2b24;
   --accent-secret: #c7a06b;
   --accent-secret-soft: #2c241b;
-  --shadow-card: 0 4px 24px -6px rgba(0, 0, 0, 0.36);
+  --on-accent: #161412;
   --shadow-float: 0 18px 42px -12px rgba(0, 0, 0, 0.52);
 }
 
@@ -49,6 +52,7 @@ html.dark {
   --color-surface: var(--bg-surface);
   --color-soft: var(--bg-soft);
   --color-muted: var(--bg-muted);
+  --color-sky-panel: var(--bg-sky);
   --color-ink: var(--text-primary);
   --color-ink-secondary: var(--text-secondary);
   --color-ink-tertiary: var(--text-tertiary);
@@ -61,38 +65,50 @@ html.dark {
   --color-sage-soft: var(--accent-sage-soft);
   --color-secret: var(--accent-secret);
   --color-secret-soft: var(--accent-secret-soft);
-  --font-sans: "Geist", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
-  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --color-on-accent: var(--on-accent);
 }
 
-* {
-  box-sizing: border-box;
-  border-color: var(--border-subtle);
+@theme {
+  --font-sans: "SF Pro Text", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  --font-note: "Kaiti SC", STKaiti, KaiTi, var(--font-sans);
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
-html,
-body {
-  background-color: var(--bg-canvas);
-  color: var(--text-primary);
-  font-family: var(--font-sans);
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
+@layer base {
+  * {
+    border-color: var(--border-subtle);
+  }
+
+  html {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    text-rendering: optimizeLegibility;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 3px;
+  }
 }
 
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
-}
+@layer components {
+  .card-surface {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+  }
 
-.card-surface {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  box-shadow: var(--shadow-card);
-}
+  .card-soft {
+    background-color: var(--bg-soft);
+  }
 
-.card-soft {
-  background-color: var(--bg-soft);
-  border: 1px solid var(--border-subtle);
+  .filter-tab {
+    @apply px-2.5 sm:px-3 py-1.5 rounded-lg text-[13px] font-medium cursor-pointer transition-colors;
+  }
+
+  .wish-grid {
+    @apply grid grid-cols-2 gap-x-3 gap-y-6 sm:gap-x-5 lg:grid-cols-4;
+  }
 }
 
 /* 优雅的滚动条 */

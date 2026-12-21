@@ -1,13 +1,12 @@
 "use client";
 
 import React, { useState } from "react";
-import { motion } from "motion/react";
-import { Lock, ArrowRight, KeyRound, Sparkles, Sun, Moon } from "lucide-react";
+import { Lock, KeyRound, Sun, Moon } from "lucide-react";
 import { useAuth } from "./auth-provider";
 import { useTheme } from "./theme-provider";
 import { useToast } from "./toast-provider";
-import { BrandMark } from "./illustrations";
-import { Button, FieldLabel, Input } from "./ui";
+import { BrandMark, WishdayCats } from "./illustrations";
+import { Button, FieldLabel, Input, UserAvatar } from "./ui";
 
 export function AuthScreen() {
   const { registrationStatus, refreshSession } = useAuth();
@@ -107,60 +106,50 @@ export function AuthScreen() {
   };
 
   return (
-    <div className="min-h-screen bg-canvas flex flex-col justify-between px-4 py-6 sm:px-6">
-      <div className="max-w-5xl w-full mx-auto flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <BrandMark className="w-8 h-8" />
-          <div>
-            <span className="font-semibold text-base tracking-tight text-ink">
-              心愿有期
-            </span>
-            <span className="text-xs text-ink-tertiary ml-2">Wishday</span>
-          </div>
+    <div className="min-h-dvh flex flex-col justify-between p-5 sm:px-8 sm:py-7">
+      <header className="max-w-6xl w-full mx-auto flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <BrandMark className="size-9" />
+          <span className="text-lg font-bold tracking-wide">心愿有期</span>
+          <span lang="en" className="text-base font-semibold text-terracotta">Wishday</span>
         </div>
         <button
           type="button"
           onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-          className="p-2 rounded-xl border border-line bg-surface text-ink-secondary hover:text-ink transition-colors"
+          className="p-2.5 rounded-full text-ink-secondary hover:bg-soft hover:text-ink transition-colors cursor-pointer"
           aria-label="切换浅色或深色模式"
         >
-          {resolvedTheme === "dark" ? (
-            <Sun className="w-4 h-4" />
-          ) : (
-            <Moon className="w-4 h-4" />
-          )}
+          {resolvedTheme === "dark" ? <Sun className="size-5" /> : <Moon className="size-5" />}
         </button>
-      </div>
+      </header>
 
-      <main className="max-w-md w-full mx-auto my-8">
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-          className="card-surface rounded-2xl p-6 sm:p-8"
-        >
-          <div className="mb-6">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-soft text-ink-secondary text-xs mb-3">
-              <Lock className="w-3 h-3 text-terracotta" />
-              <span>双人私密空间 · 不开放公开注册</span>
-            </div>
-            <h1 className="text-2xl font-semibold text-ink tracking-tight">
-              每一个心愿，都有值得期待的日子
+      <main className="w-full max-w-sm lg:max-w-5xl mx-auto my-5 sm:my-10 grid items-center gap-5 sm:gap-8 lg:grid-cols-[1fr_25rem] lg:gap-16 xl:gap-24">
+        <div className="text-center">
+          <WishdayCats className="w-44 sm:w-56 lg:w-full lg:max-w-[26rem] mx-auto" />
+          <p className="hidden lg:block mt-5 font-note text-[26px] tracking-wider">
+            每一个心愿，都有值得期待的日子
+          </p>
+        </div>
+
+        <div className="sm:rounded-3xl sm:bg-surface sm:p-8 lg:p-10 sm:shadow-(--shadow-float)">
+          <div className="mb-6 text-center lg:text-left">
+            <h1 className="text-2xl lg:text-[28px] font-semibold tracking-wide">
+              {tab === "login" ? "欢迎回家" : canInit ? "创建双人空间" : "加入伴侣的空间"}
             </h1>
-            <p className="text-sm text-ink-secondary mt-2 leading-6">
-              记录日常想要的小物，在彼此的生日与纪念日悄悄准备惊喜，把实现的心愿存成生活回忆。
+            <p className="mt-2 font-note text-base text-ink-secondary lg:hidden">
+              每一个心愿，都有值得期待的日子
             </p>
           </div>
 
           {(canInit || canJoin) && (
-            <div className="flex p-1 rounded-xl bg-soft border border-line mb-6">
+            <div className="flex p-1 rounded-xl bg-soft mb-6">
               <button
                 type="button"
                 onClick={() => {
                   setTab("login");
                   setErrorMsg(null);
                 }}
-                className={`flex-1 py-2 text-sm font-medium rounded-lg transition-all cursor-pointer ${
+                className={`flex-1 py-2 text-sm font-medium rounded-lg transition-colors cursor-pointer ${
                   tab === "login"
                     ? "bg-surface text-ink shadow-xs"
                     : "text-ink-secondary hover:text-ink"
@@ -174,7 +163,7 @@ export function AuthScreen() {
                   setTab("register");
                   setErrorMsg(null);
                 }}
-                className={`flex-1 py-2 text-sm font-medium rounded-lg transition-all cursor-pointer ${
+                className={`flex-1 py-2 text-sm font-medium rounded-lg transition-colors cursor-pointer ${
                   tab === "register"
                     ? "bg-surface text-ink shadow-xs"
                     : "text-ink-secondary hover:text-ink"
@@ -186,26 +175,30 @@ export function AuthScreen() {
           )}
 
           {errorMsg && (
-            <div className="mb-4 px-3.5 py-2.5 rounded-xl bg-terracotta-soft border border-terracotta/25 text-xs text-terracotta leading-5">
+            <div role="alert" className="mb-4 px-3.5 py-2.5 rounded-xl bg-terracotta-soft border border-terracotta/25 text-xs text-terracotta leading-5">
               {errorMsg}
             </div>
           )}
 
           {tab === "login" ? (
-            <form onSubmit={handleLogin} className="space-y-4">
+            <form onSubmit={handleLogin} className="space-y-5">
               <div>
-                <FieldLabel required>账号</FieldLabel>
+                <FieldLabel htmlFor="login-account">账号</FieldLabel>
                 <Input
+                  id="login-account"
+                  className="h-11"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder="请输入你的登录账号"
+                  placeholder="请输入账号"
                   autoComplete="username"
                   required
                 />
               </div>
               <div>
-                <FieldLabel required>密码</FieldLabel>
+                <FieldLabel htmlFor="login-password">密码</FieldLabel>
                 <Input
+                  id="login-password"
+                  className="h-11"
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -217,11 +210,10 @@ export function AuthScreen() {
               <Button
                 type="submit"
                 size="lg"
-                className="w-full"
+                className="w-full mt-1 h-12 text-[15px] font-semibold"
                 disabled={submitting}
               >
                 <span>{submitting ? "正在进入..." : "进入我们的小世界"}</span>
-                <ArrowRight className="w-4 h-4" />
               </Button>
             </form>
           ) : (
@@ -303,7 +295,7 @@ export function AuthScreen() {
               <Button
                 type="submit"
                 size="lg"
-                className="w-full"
+                className="w-full text-[15px]"
                 disabled={submitting}
               >
                 <span>
@@ -313,44 +305,43 @@ export function AuthScreen() {
                     ? "创建空间并生成伴侣邀请码"
                     : "验证邀请码并加入"}
                 </span>
-                <ArrowRight className="w-4 h-4" />
               </Button>
             </form>
           )}
 
           {demoEnabled && (
-            <div className="mt-6 pt-5 border-t border-line">
-              <div className="flex items-center gap-1.5 text-xs text-ink-secondary mb-3">
-                <Sparkles className="w-3.5 h-3.5 text-terracotta" />
-                <span>演示体验入口（快速对比双人独立视角与秘密送礼隔离）</span>
-              </div>
-              <div className="grid grid-cols-2 gap-2.5">
+            <div className="mt-7">
+              <p className="flex items-center gap-3 text-xs text-ink-tertiary before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
+                体验演示账号
+              </p>
+              <div className="grid grid-cols-2 gap-3 mt-4">
                 <Button
                   type="button"
                   variant="secondary"
-                  size="sm"
                   disabled={submitting}
                   onClick={() => handleDemoLogin("ayan")}
                 >
-                  以「阿言」登录
+                  <UserAvatar src="/avatars/warm-tea.svg" name="" size="sm" className="size-6" />
+                  阿言
                 </Button>
                 <Button
                   type="button"
                   variant="secondary"
-                  size="sm"
                   disabled={submitting}
                   onClick={() => handleDemoLogin("xiaoman")}
                 >
-                  以「小满」登录
+                  <UserAvatar src="/avatars/warm-sun.svg" name="" size="sm" className="size-6" />
+                  小满
                 </Button>
               </div>
             </div>
           )}
-        </motion.div>
+        </div>
       </main>
 
-      <footer className="max-w-5xl w-full mx-auto text-center text-xs text-ink-tertiary">
-        心愿有期 Wishday · 仅限受邀伴侣访问的私人空间
+      <footer className="flex items-center justify-center gap-1.5 text-xs text-ink-tertiary">
+        <Lock className="size-3.5" />
+        仅你和受邀的伴侣可以访问
       </footer>
     </div>
   );

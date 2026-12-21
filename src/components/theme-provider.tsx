@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 
 export type ThemeMode = "light" | "dark" | "system";
 
@@ -19,19 +19,16 @@ const ThemeContext = createContext<ThemeContextValue>({
 const THEME_STORAGE_KEY = "wishday_theme";
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<ThemeMode>("system");
-  const [resolvedTheme, setResolvedTheme] = useState<"light" | "dark">("light");
-
-  useEffect(() => {
+  const [theme, setThemeState] = useState<ThemeMode>(() => {
+    if (typeof window === "undefined") return "system";
     try {
-      const saved = localStorage.getItem(THEME_STORAGE_KEY) as ThemeMode | null;
-      if (saved === "light" || saved === "dark" || saved === "system") {
-        setThemeState(saved);
-      }
+      const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+      return saved === "light" || saved === "dark" ? saved : "system";
     } catch {
-      // ignore storage error
+      return "system";
     }
-  }, []);
+  });
+  const [resolvedTheme, setResolvedTheme] = useState<"light" | "dark">("light");
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-color-scheme: dark)");
@@ -39,6 +36,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     const apply = (mode: ThemeMode) => {
       const targetDark = mode === "dark" || (mode === "system" && media.matches);
       document.documentElement.classList.toggle("dark", targetDark);
+      // 保持移动端浏览器工具栏与应用内手动选择的外观一致。
+      const canvas = getComputedStyle(document.documentElement).getPropertyValue("--bg-canvas").trim();
+      document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
+        meta.setAttribute("content", canvas);
+      });
       setResolvedTheme(targetDark ? "dark" : "light");
     };
 
@@ -51,14 +53,14 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     return () => media.removeEventListener("change", listener);
   }, [theme]);
 
-  const setTheme = (mode: ThemeMode) => {
+  const setTheme = useCallback((mode: ThemeMode) => {
     setThemeState(mode);
     try {
       localStorage.setItem(THEME_STORAGE_KEY, mode);
     } catch {
       // ignore
     }
-  };
+  }, []);
 
   return (
     <ThemeContext.Provider value={{ theme, resolvedTheme, setTheme }}>

@@ -2,13 +2,11 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { motion } from "motion/react";
 import {
   Plus,
-  ArrowRight,
+  ChevronRight,
   CalendarHeart,
   Sparkles,
-  HeartHandshake,
   ShoppingBag,
   BookOpen,
   Copy,
@@ -25,13 +23,13 @@ import {
   EmptyState,
 } from "@/components/ui";
 import {
-  CalendarDoodleIllustration,
+  WishdayCats,
   GiftBoxIllustration,
 } from "@/components/illustrations";
 import { WishCard, type WishDTO } from "@/components/wish-card";
 import { WishDetailModal } from "@/components/wish-detail-modal";
 import { WishFormModal } from "@/components/wish-form-modal";
-import { formatPriceRange, getDateTypeLabel, getSharedPriorityLabel } from "@/lib/constants";
+import { formatPriceRange, getSharedPriorityLabel } from "@/lib/constants";
 import { formatChineseDate } from "@/lib/dates";
 
 interface OverviewData {
@@ -73,6 +71,14 @@ interface OverviewData {
 }
 
 export default function HomePage() {
+  return (
+    <AppShell>
+      <Overview />
+    </AppShell>
+  );
+}
+
+function Overview() {
   const { user, partner, space } = useAuth();
   const { showToast } = useToast();
 
@@ -118,194 +124,123 @@ export default function HomePage() {
   };
 
   return (
-    <AppShell>
-      <div className="space-y-8">
-        {/* 顶部双人名片与温馨问候 + 最近重要日期 */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-            className="lg:col-span-7 card-surface rounded-2xl p-6 flex flex-col justify-between gap-6"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-center gap-3.5">
-                <div className="flex -space-x-3">
-                  <UserAvatar
-                    src={user?.avatarUrl}
-                    name={user?.nickname || "我"}
-                    size="lg"
-                    className="ring-2 ring-surface"
-                  />
-                  {partner ? (
-                    <UserAvatar
-                      src={partner.avatarUrl}
-                      name={partner.nickname}
-                      size="lg"
-                      className="ring-2 ring-surface"
-                    />
-                  ) : (
-                    <div className="w-12 h-12 rounded-full bg-soft border border-dashed border-line-strong flex items-center justify-center text-xs text-ink-tertiary ring-2 ring-surface">
-                      待加入
-                    </div>
-                  )}
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h1 className="text-xl sm:text-2xl font-semibold text-ink tracking-tight">
-                      {space?.name || "我们的小世界"}
-                    </h1>
-                  </div>
-                  <p className="text-sm text-ink-secondary mt-0.5">
-                    {user?.nickname}
-                    {partner ? ` 与 ${partner.nickname}` : "（等待伴侣加入）"}
-                  </p>
-                </div>
-              </div>
-
-              <Button type="button" onClick={() => setCreateOpen(true)}>
-                <Plus className="w-4 h-4" />
-                <span>记一个心愿</span>
-              </Button>
-            </div>
-
-            <div className="pt-4 border-t border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <p className="text-sm text-ink-secondary leading-6">
-                {data?.greeting || "今天也记得把心仪的小物记在这里"}
-              </p>
-
-              {!partner && space?.inviteCode && (
-                <button
-                  type="button"
-                  onClick={copyInviteCode}
-                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-soft border border-line text-xs text-ink hover:border-terracotta/50 transition-colors cursor-pointer shrink-0"
-                >
-                  <span>邀请码：</span>
-                  <span className="font-mono font-semibold tracking-wider text-terracotta">
-                    {space.inviteCode}
-                  </span>
-                  {copiedCode ? (
-                    <Check className="w-3.5 h-3.5 text-sage" />
-                  ) : (
-                    <Copy className="w-3.5 h-3.5 text-ink-tertiary" />
-                  )}
-                </button>
+    <>
+      <div className="space-y-8 sm:space-y-10">
+        <section className="grid grid-cols-[1fr_32%] lg:grid-cols-[1fr_26%_1fr] items-center gap-x-2 gap-y-4 rounded-3xl bg-sky-panel p-4 sm:px-8 sm:py-6 lg:py-4 xl:px-12">
+          <div className="min-w-0 py-1 lg:py-4">
+            <div className="flex items-center -space-x-2 mb-3">
+              <UserAvatar src={user?.avatarUrl} name={user?.nickname || "我"} className="ring-2 ring-surface sm:size-11" />
+              {partner ? (
+                <UserAvatar src={partner.avatarUrl} name={partner.nickname} className="ring-2 ring-surface sm:size-11" />
+              ) : (
+                <span className="size-9 sm:size-11 rounded-full bg-surface border border-dashed border-line-strong grid place-items-center text-[10px] text-ink-tertiary">
+                  待加入
+                </span>
               )}
             </div>
-          </motion.div>
+            <h1 className="text-lg min-[380px]:text-xl sm:text-[28px] font-semibold leading-snug text-balance wrap-anywhere">
+              {space?.name || "我们的小世界"}
+            </h1>
+            <p className="text-[13px] sm:text-[15px] text-ink-secondary mt-1.5 leading-relaxed text-balance">
+              {data?.greeting || "今天有什么新心愿？"}
+            </p>
+            {!partner && space?.inviteCode && (
+              <button
+                type="button"
+                onClick={copyInviteCode}
+                className="inline-flex items-center gap-2 mt-3 px-3 py-1.5 rounded-lg bg-surface text-xs hover:text-terracotta transition-colors cursor-pointer"
+              >
+                邀请码
+                <span className="font-mono font-semibold tracking-wider text-terracotta">{space.inviteCode}</span>
+                {copiedCode ? <Check className="size-3.5 text-sage" /> : <Copy className="size-3.5" />}
+              </button>
+            )}
+          </div>
 
-          {/* 最近重要日期倒计时 */}
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
-            className="lg:col-span-5 card-soft rounded-2xl p-6 flex flex-col justify-between gap-4"
+          <WishdayCats className="w-full max-w-[17rem] justify-self-center dark:brightness-90" />
+
+          {/* 整张日历都可以进入挑礼物与日程页 */}
+          <Link
+            href="/dates"
+            className="col-span-2 lg:col-span-1 lg:justify-self-end w-full lg:max-w-[320px] group flex items-center gap-3 sm:gap-5 rounded-2xl bg-surface/80 hover:bg-surface p-3 sm:p-5 transition-colors"
           >
             {loading ? (
-              <div className="space-y-4 animate-pulse">
-                <div className="h-5 w-24 rounded-full bg-muted" />
-                <div className="h-6 w-44 rounded-lg bg-muted" />
-                <div className="h-4 w-32 rounded-md bg-muted" />
-                <div className="pt-4 border-t border-line flex items-end justify-between">
-                  <div className="h-9 w-20 rounded-lg bg-muted" />
-                  <div className="h-8 w-28 rounded-lg bg-muted" />
-                </div>
-              </div>
+              <div className="h-14 sm:h-[72px] w-full rounded-xl bg-soft animate-pulse" />
             ) : data?.nextDate ? (
               <>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="space-y-1">
-                    <Badge tone="terracotta">
-                      <CalendarHeart className="w-3 h-3" />
-                      <span>{getDateTypeLabel(data.nextDate.type)}</span>
-                    </Badge>
-                    <h2 className="text-lg font-semibold text-ink pt-1">
-                      {data.nextDate.title}
-                    </h2>
-                    <p className="text-xs text-ink-secondary">
-                      {formatChineseDate(data.nextDate.countdown.nextDateStr)}
-                      {data.nextDate.countdown.yearsCount
-                        ? ` · 第 ${data.nextDate.countdown.yearsCount} 年`
-                        : ""}
-                    </p>
+                <div className="shrink-0 min-w-14 sm:min-w-[72px] text-center rounded-xl bg-surface shadow-sm ring-1 ring-line">
+                  <div className="bg-terracotta text-on-accent text-[11px] sm:text-xs py-0.5 sm:py-1 rounded-t-xl">
+                    {data.nextDate.countdown.isToday ? "今天" : "还有"}
                   </div>
-                  <CalendarDoodleIllustration className="w-16 h-16 shrink-0" />
-                </div>
-
-                <div className="flex items-end justify-between pt-2 border-t border-line">
-                  <div>
-                    <span className="text-xs text-ink-tertiary block">距离这天还有</span>
+                  <div className="h-9 sm:h-12 flex items-center justify-center gap-0.5 text-terracotta">
                     {data.nextDate.countdown.isToday ? (
-                      <span className="text-2xl font-semibold text-terracotta">
-                        就是今天
-                      </span>
+                      <CalendarHeart className="size-6" />
                     ) : (
-                      <div className="flex items-baseline gap-1.5">
-                        <span className="text-3xl font-semibold text-ink tabular-nums">
+                      <>
+                        <span className="px-0.5 text-xl sm:text-[26px] font-semibold tabular-nums">
                           {data.nextDate.countdown.daysLeft}
                         </span>
-                        <span className="text-sm text-ink-secondary">天</span>
-                      </div>
+                        <span className="text-[11px] self-end mb-2 sm:mb-2.5">天</span>
+                      </>
                     )}
                   </div>
-                  <Link href="/dates">
-                    <Button type="button" variant="secondary" size="sm">
-                      <span>挑礼物与日程</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </Button>
-                  </Link>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-[15px] sm:text-lg font-semibold wrap-anywhere">
+                    {data.nextDate.title}
+                  </h2>
+                  <p className="text-xs text-ink-secondary mt-1">
+                    {formatChineseDate(data.nextDate.countdown.nextDateStr)}
+                    {data.nextDate.countdown.yearsCount && (data.nextDate.type === "BIRTHDAY"
+                      ? ` · ${data.nextDate.countdown.yearsCount} 岁`
+                      : ` · 第 ${data.nextDate.countdown.yearsCount} 年`)}
+                  </p>
+                  <span className="inline-flex items-center gap-1 mt-1.5 text-xs text-terracotta font-medium group-hover:underline">
+                    挑礼物与日程
+                    <ChevronRight className="size-3.5" />
+                  </span>
                 </div>
               </>
             ) : (
-              <div className="flex items-center justify-between gap-4 my-auto">
+              <>
+                <CalendarHeart className="size-6 text-terracotta shrink-0" />
                 <div>
-                  <h2 className="text-base font-semibold text-ink">
-                    还没有设定纪念日
-                  </h2>
-                  <p className="text-xs text-ink-secondary mt-1 leading-5">
-                    添加彼此的生日或结婚纪念日，首页会温柔提醒倒计时。
-                  </p>
-                  <Link href="/dates" className="inline-block mt-3">
-                    <Button type="button" variant="secondary" size="sm">
-                      添加重要日期
-                    </Button>
-                  </Link>
+                  <h2 className="font-semibold text-sm">添加重要日期</h2>
+                  <p className="text-xs text-ink-secondary mt-1">记下生日或纪念日，在这里看倒计时。</p>
                 </div>
-                <CalendarDoodleIllustration className="w-16 h-16 shrink-0" />
-              </div>
+                <ChevronRight className="size-4 ml-auto shrink-0" />
+              </>
             )}
-          </motion.div>
+          </Link>
         </section>
 
         {/* 我的最新心愿 */}
         <section className="space-y-4">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-terracotta" />
-              <h2 className="text-lg font-semibold text-ink">我的最新心愿</h2>
-            </div>
+            <h2 className="text-lg sm:text-xl font-semibold text-ink">我的最新心愿</h2>
             <Link
               href="/wishes"
-              className="text-sm text-ink-secondary hover:text-terracotta inline-flex items-center gap-1 transition-colors"
+              className="text-[13px] text-ink-secondary hover:text-terracotta inline-flex items-center shrink-0 gap-0.5 transition-colors"
             >
               <span>全部心愿</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <ChevronRight className="w-3.5 h-3.5" />
             </Link>
           </div>
 
           {loading ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="wish-grid">
               <SkeletonCard />
               <SkeletonCard />
               <SkeletonCard />
               <SkeletonCard />
             </div>
           ) : data && data.myLatestWishes.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="wish-grid">
               {data.myLatestWishes.map((w) => (
                 <WishCard
                   key={w.id}
                   wish={w}
+                  compact
                   mode="mine"
                   onSelect={(wish) => setSelectedWish({ wish, mode: "mine" })}
                 />
@@ -315,7 +250,7 @@ export default function HomePage() {
             <EmptyState
               illustration={<GiftBoxIllustration className="w-20 h-20" />}
               title="你的心愿清单还是空的"
-              description="随时把最近种草、日常缺的小物或期待的礼物记下来，让重要的人有迹可循。"
+              description="把最近喜欢的东西记在这里，给对方一点送礼灵感。"
               action={
                 <Button type="button" onClick={() => setCreateOpen(true)}>
                   <Plus className="w-4 h-4" />
@@ -329,23 +264,20 @@ export default function HomePage() {
         {/* TA 的最新心愿 */}
         <section className="space-y-4">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <HeartHandshake className="w-4 h-4 text-sage" />
-              <h2 className="text-lg font-semibold text-ink">
-                {partner ? `${partner.nickname} 的最新心愿` : "TA 的最新心愿"}
-              </h2>
-            </div>
+            <h2 className="text-lg sm:text-xl font-semibold text-ink wrap-anywhere">
+              {partner ? `${partner.nickname}的最新心愿` : "TA 的最新心愿"}
+            </h2>
             <Link
               href="/partner"
-              className="text-sm text-ink-secondary hover:text-terracotta inline-flex items-center gap-1 transition-colors"
+              className="text-[13px] text-ink-secondary hover:text-terracotta inline-flex items-center shrink-0 gap-0.5 transition-colors"
             >
-              <span>逛逛 TA 的清单</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <span>全部心愿</span>
+              <ChevronRight className="w-3.5 h-3.5" />
             </Link>
           </div>
 
           {loading ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="wish-grid">
               <SkeletonCard />
               <SkeletonCard />
             </div>
@@ -354,7 +286,7 @@ export default function HomePage() {
               <div>
                 <h3 className="text-sm font-semibold text-ink">等待另一半加入空间</h3>
                 <p className="text-xs text-ink-secondary mt-1">
-                  把邀请码发给伴侣完成注册绑定后，这里就会同步显示 TA 公开的心愿清单。
+                  把邀请码发给伴侣，加入后就能看到彼此分享的心愿。
                 </p>
               </div>
               <Button type="button" variant="secondary" size="sm" onClick={copyInviteCode}>
@@ -363,11 +295,12 @@ export default function HomePage() {
               </Button>
             </div>
           ) : data && data.partnerLatestWishes.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="wish-grid">
               {data.partnerLatestWishes.map((w) => (
                 <WishCard
                   key={w.id}
                   wish={w}
+                  compact
                   mode="partner"
                   onSelect={(wish) => setSelectedWish({ wish, mode: "partner" })}
                 />
@@ -383,7 +316,7 @@ export default function HomePage() {
         {/* 共同生活待添置 + 最近实现的回忆 */}
         <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* 共同生活待添置 */}
-          <div className="card-surface rounded-2xl p-5 space-y-4">
+          <div className="space-y-2">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <ShoppingBag className="w-4 h-4 text-terracotta" />
@@ -394,7 +327,7 @@ export default function HomePage() {
                 className="text-xs text-ink-secondary hover:text-terracotta inline-flex items-center gap-1"
               >
                 <span>管理清单</span>
-                <ArrowRight className="w-3 h-3" />
+                <ChevronRight className="w-3 h-3" />
               </Link>
             </div>
 
@@ -404,15 +337,15 @@ export default function HomePage() {
                 <div className="h-14 rounded-xl bg-soft" />
               </div>
             ) : data && data.pendingSharedItems.length > 0 ? (
-              <div className="space-y-2.5">
+              <div className="divide-y divide-line">
                 {data.pendingSharedItems.map((item) => (
                   <Link
                     key={item.id}
                     href="/shared"
-                    className="flex items-center justify-between gap-3 p-3 rounded-xl bg-soft/70 border border-line hover:border-line-strong transition-colors"
+                    className="flex items-center justify-between gap-3 py-4 hover:text-terracotta transition-colors"
                   >
                     <div className="min-w-0">
-                      <div className="text-sm font-medium text-ink truncate">
+                      <div className="text-sm font-medium truncate">
                         {item.title}
                       </div>
                       <div className="flex items-center gap-2 mt-1">
@@ -440,7 +373,7 @@ export default function HomePage() {
           </div>
 
           {/* 最近实现的心愿回忆 */}
-          <div className="card-surface rounded-2xl p-5 space-y-4">
+          <div className="space-y-2">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <BookOpen className="w-4 h-4 text-sage" />
@@ -451,7 +384,7 @@ export default function HomePage() {
                 className="text-xs text-ink-secondary hover:text-terracotta inline-flex items-center gap-1"
               >
                 <span>回忆时间线</span>
-                <ArrowRight className="w-3 h-3" />
+                <ChevronRight className="w-3 h-3" />
               </Link>
             </div>
 
@@ -461,12 +394,12 @@ export default function HomePage() {
                 <div className="h-16 rounded-xl bg-soft" />
               </div>
             ) : data && data.recentMemories.length > 0 ? (
-              <div className="space-y-3">
+              <div className="divide-y divide-line">
                 {data.recentMemories.map((m) => (
                   <Link
                     key={m.id}
                     href="/memories"
-                    className="flex items-center gap-3.5 p-3 rounded-xl bg-soft/70 border border-line hover:border-line-strong transition-colors"
+                    className="flex items-center gap-3.5 py-4 hover:text-terracotta transition-colors"
                   >
                     {m.photos[0] ? (
                       <img
@@ -481,7 +414,7 @@ export default function HomePage() {
                     )}
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
-                        <h3 className="text-sm font-medium text-ink truncate">
+                        <h3 className="text-sm font-medium truncate">
                           {m.title}
                         </h3>
                         <span className="text-[11px] text-ink-tertiary shrink-0 tabular-nums">
@@ -532,6 +465,6 @@ export default function HomePage() {
         onEdit={(w) => setEditingWish(w)}
         onChanged={loadOverview}
       />
-    </AppShell>
+    </>
   );
 }

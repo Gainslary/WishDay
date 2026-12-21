@@ -25,7 +25,7 @@ import {
 import { GiftBoxIllustration } from "@/components/illustrations";
 import { WishCard, type WishDTO } from "@/components/wish-card";
 import { WishDetailModal } from "@/components/wish-detail-modal";
-import { DESIRE_LEVELS, WISH_CATEGORIES } from "@/lib/constants";
+import { WISH_CATEGORIES } from "@/lib/constants";
 
 export default function PartnerWishesPage() {
   const { partner, space } = useAuth();
@@ -124,7 +124,7 @@ export default function PartnerWishesPage() {
             )}
             <div>
               <h1 className="text-2xl font-semibold text-ink tracking-tight">
-                {partner ? `${partner.nickname} 的心愿清单` : "TA 的心愿清单"}
+                {partner ? `${partner.nickname}的心愿清单` : "TA 的心愿清单"}
               </h1>
               <p className="text-sm text-ink-secondary mt-0.5">
                 {partner?.bio || "挑选心仪礼物悄悄加入秘密送礼计划，TA 不会察觉"}
@@ -154,7 +154,7 @@ export default function PartnerWishesPage() {
           />
         ) : (
           <>
-            <div className="card-surface rounded-2xl p-4 space-y-3">
+            <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-1.5">
                   {[
@@ -166,10 +166,10 @@ export default function PartnerWishesPage() {
                       key={tab.value}
                       type="button"
                       onClick={() => setStatus(tab.value)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
+                      className={`filter-tab ${
                         status === tab.value
-                          ? "bg-sage text-white"
-                          : "bg-soft text-ink-secondary hover:text-ink"
+                          ? "bg-sage text-on-accent"
+                          : "text-ink-secondary hover:bg-soft hover:text-ink"
                       }`}
                     >
                       {tab.label}
@@ -207,8 +207,8 @@ export default function PartnerWishesPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="relative">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                <div className="relative col-span-2 sm:col-span-1">
                   <Search className="w-4 h-4 text-ink-tertiary absolute left-3.5 top-3" />
                   <Input
                     value={search}
@@ -226,9 +226,7 @@ export default function PartnerWishesPage() {
                   ))}
                 </Select>
                 <Select value={sort} onChange={(e) => setSort(e.target.value)}>
-                  <option value="priority">
-                    按想要程度优先（{DESIRE_LEVELS[3].label}优先）
-                  </option>
+                  <option value="priority">最想要的优先</option>
                   <option value="newest">按最新添加</option>
                   <option value="priceAsc">按价格从低到高</option>
                   <option value="priceDesc">按价格从高到低</option>
@@ -237,7 +235,7 @@ export default function PartnerWishesPage() {
             </div>
 
             {loading ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="wish-grid">
                 <SkeletonCard />
                 <SkeletonCard />
                 <SkeletonCard />
@@ -250,7 +248,7 @@ export default function PartnerWishesPage() {
                 description="可以切换筛选条件，或提醒伴侣把最近的小心愿写进来。"
               />
             ) : view === "grid" ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="wish-grid">
                 {wishes.map((w) => (
                   <WishCard
                     key={w.id}

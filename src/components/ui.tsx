@@ -19,16 +19,16 @@ export function Button({
 }: ButtonProps) {
   const variantStyles: Record<NonNullable<ButtonProps["variant"]>, string> = {
     primary:
-      "bg-terracotta text-white hover:bg-terracotta-hover border border-transparent",
+      "bg-terracotta text-on-accent hover:bg-terracotta-hover border border-transparent",
     secondary:
       "bg-surface text-ink border border-line hover:bg-soft hover:border-line-strong",
     ghost:
       "bg-transparent text-ink-secondary hover:text-ink hover:bg-soft border border-transparent",
-    sage: "bg-sage text-white hover:opacity-90 border border-transparent",
+    sage: "bg-sage text-on-accent hover:opacity-90 border border-transparent",
     secret:
-      "bg-secret text-white hover:opacity-90 border border-transparent",
+      "bg-secret text-on-accent hover:opacity-90 border border-transparent",
     danger:
-      "bg-terracotta-soft text-terracotta border border-terracotta/30 hover:bg-terracotta hover:text-white",
+      "bg-terracotta-soft text-terracotta border border-terracotta/30 hover:bg-terracotta hover:text-on-accent",
   };
 
   const sizeStyles: Record<NonNullable<ButtonProps["size"]>, string> = {
@@ -40,7 +40,7 @@ export function Button({
   return (
     <button
       className={cn(
-        "inline-flex items-center justify-center font-medium whitespace-nowrap shrink-0 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/50 cursor-pointer",
+        "inline-flex items-center justify-center font-medium whitespace-nowrap shrink-0 transition-colors duration-150 motion-safe:active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none cursor-pointer",
         variantStyles[variant],
         sizeStyles[size],
         className
@@ -62,17 +62,17 @@ export function Badge({
   children: React.ReactNode;
 }) {
   const tones = {
-    neutral: "bg-soft text-ink-secondary border-line",
-    terracotta: "bg-terracotta-soft text-terracotta border-terracotta/20",
-    sage: "bg-sage-soft text-sage border-sage/20",
-    secret: "bg-secret-soft text-secret border-secret/25",
-    amber: "bg-soft text-secret border-line-strong",
+    neutral: "bg-soft text-ink-secondary",
+    terracotta: "bg-terracotta-soft text-terracotta",
+    sage: "bg-sage-soft text-sage",
+    secret: "bg-secret-soft text-secret",
+    amber: "bg-secret-soft text-secret",
   };
 
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium border whitespace-nowrap",
+        "inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium whitespace-nowrap",
         tones[tone],
         className
       )}
@@ -100,7 +100,7 @@ export function Input({
 export function Textarea({
   className,
   ...props
-}: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
+}: React.ComponentPropsWithRef<"textarea">) {
   return (
     <textarea
       className={cn(
@@ -134,14 +134,16 @@ export function FieldLabel({
   children,
   required,
   hint,
+  htmlFor,
 }: {
   children: React.ReactNode;
   required?: boolean;
   hint?: string;
+  htmlFor?: string;
 }) {
   return (
     <div className="flex items-baseline justify-between mb-1.5">
-      <label className="text-sm font-medium text-ink">
+      <label htmlFor={htmlFor} className="text-sm font-medium text-ink">
         {children}
         {required && <span className="text-terracotta ml-1">*</span>}
       </label>
@@ -162,7 +164,7 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="card-surface rounded-2xl px-6 py-12 flex flex-col items-center text-center max-w-md mx-auto">
+    <div className="px-5 py-8 flex flex-col items-center text-center max-w-md mx-auto">
       {illustration && <div className="mb-4">{illustration}</div>}
       <h3 className="text-base font-semibold text-ink mb-1.5">{title}</h3>
       <p className="text-sm text-ink-secondary leading-6 mb-5">{description}</p>
@@ -173,7 +175,7 @@ export function EmptyState({
 
 export function SkeletonCard() {
   return (
-    <div className="card-surface rounded-2xl p-3 space-y-3 animate-pulse">
+    <div className="space-y-3 animate-pulse">
       <div className="aspect-[4/3] w-full rounded-xl bg-soft" />
       <div className="space-y-2 px-1 pb-1">
         <div className="h-4 w-3/4 rounded-md bg-soft" />

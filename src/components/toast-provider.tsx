@@ -39,7 +39,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     <ToastContext.Provider value={{ showToast }}>
       {children}
       <div
-        className="fixed top-4 right-4 z-[80] flex flex-col gap-2 w-[calc(100vw-32px)] max-w-sm pointer-events-none"
+        className="fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] lg:bottom-7 z-[80] flex flex-col items-center gap-2 pointer-events-none"
         aria-live="polite"
       >
         <AnimatePresence>
@@ -50,7 +50,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -8, scale: 0.96 }}
               transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-              className="pointer-events-auto card-surface rounded-xl px-4 py-3 flex items-center gap-3 shadow-lg"
+              className="pointer-events-auto max-w-sm card-surface rounded-xl px-4 py-3 flex items-center gap-3 shadow-lg"
             >
               {t.tone === "success" && (
                 <CheckCircle2 className="w-4 h-4 text-sage shrink-0" />
@@ -65,7 +65,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={() => dismiss(t.id)}
-                className="text-ink-tertiary hover:text-ink p-1 rounded-md transition-colors"
+                className="text-ink-tertiary hover:text-ink p-1 rounded-md transition-colors cursor-pointer"
                 aria-label="关闭提示"
               >
                 <X className="w-3.5 h-3.5" />

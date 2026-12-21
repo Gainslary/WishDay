@@ -58,7 +58,7 @@ export const createSecretGiftSchema = z.object({
     .or(z.literal("")),
   actualPrice: z.number().min(0).max(10_000_000).nullable().optional(),
   purchaseChannel: z.string().trim().max(80).nullable().optional(),
-  purchaseUrl: z.string().trim().max(500).nullable().optional(),
+  purchaseUrl: wishLinkSchema.shape.url.max(6000).nullable().optional(),
   occasionId: z.string().trim().nullable().optional(),
   secretNote: z.string().trim().max(1000).nullable().optional(),
 });
@@ -84,7 +84,7 @@ export const createSharedItemSchema = z.object({
   category: z.string().trim().min(1).max(40).optional().default("居家日用"),
   estimatedBudget: z.number().min(0).max(10_000_000).nullable().optional(),
   actualSpend: z.number().min(0).max(10_000_000).nullable().optional(),
-  purchaseUrl: z.string().trim().max(500).nullable().optional(),
+  purchaseUrl: wishLinkSchema.shape.url.max(6000).nullable().optional(),
   priority: z.enum(["URGENT", "NORMAL", "DREAM"]).optional().default("NORMAL"),
   status: z.enum(["PENDING", "SAVING", "COMPLETED"]).optional().default("PENDING"),
   notes: z.string().trim().max(800).nullable().optional(),

@@ -1,5 +1,6 @@
 "use client";
 
+import { ProductImport, useProductImport } from "@/components/product-import";
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -84,13 +85,19 @@ export default function SecretGiftsPage() {
   // 新建 / 编辑秘密礼物弹窗
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [editingPlan, setEditingPlan] = useState<SecretPlanDTO | null>(null);
-  const [giftTitle, setGiftTitle] = useState("");
-  const [giftImage, setGiftImage] = useState("");
+  const importer = useProductImport("SECRET");
+  const { product, pending, linkTitle } = importer;
+  const [manualGiftTitle, setGiftTitle] = useState<string>();
+  const giftTitle = manualGiftTitle ?? product.title ?? "";
+  const [manualGiftImage, setGiftImage] = useState<string>();
+  const giftImage = manualGiftImage ?? product.coverImage ?? "";
   const [stage, setStage] = useState("PLANNED");
   const [plannedDate, setPlannedDate] = useState("");
   const [actualPrice, setActualPrice] = useState("");
-  const [purchaseChannel, setPurchaseChannel] = useState("");
-  const [purchaseUrl, setPurchaseUrl] = useState("");
+  const [manualPurchaseChannel, setPurchaseChannel] = useState<string>();
+  const purchaseChannel = manualPurchaseChannel ?? (product.platform === "其他" ? "" : product.platform);
+  const [manualPurchaseUrl, setPurchaseUrl] = useState<string>();
+  const purchaseUrl = manualPurchaseUrl ?? product.url ?? "";
   const [occasionId, setOccasionId] = useState("");
   const [secretNote, setSecretNote] = useState("");
   const [saving, setSaving] = useState(false);
@@ -135,15 +142,20 @@ export default function SecretGiftsPage() {
     return () => window.removeEventListener("wishday:refresh", handler);
   }, [loadData]);
 
+  const closeForm = () => {
+    importer.change("");
+    setEditModalOpen(false);
+  };
+
   const openCreateCustom = () => {
     setEditingPlan(null);
-    setGiftTitle("");
-    setGiftImage("");
+    setGiftTitle(undefined);
+    setGiftImage(undefined);
     setStage("PLANNED");
     setPlannedDate("");
     setActualPrice("");
-    setPurchaseChannel("");
-    setPurchaseUrl("");
+    setPurchaseChannel(undefined);
+    setPurchaseUrl(undefined);
     setOccasionId("");
     setSecretNote("");
     setEditModalOpen(true);
@@ -210,11 +222,12 @@ export default function SecretGiftsPage() {
 
   const handleSavePlan = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!giftTitle.trim()) return;
+    const name = giftTitle.trim() || (purchaseUrl === product.url ? linkTitle : "");
+    if (pending || saving || !name) return;
     setSaving(true);
     try {
       const payload = {
-        giftTitle: giftTitle.trim(),
+        giftTitle: name,
         giftImage: giftImage.trim() || null,
         stage,
         plannedDate: plannedDate || null,
@@ -238,7 +251,7 @@ export default function SecretGiftsPage() {
         return;
       }
       showToast(editingPlan ? "秘密送礼计划已更新" : "已添加秘密送礼计划");
-      setEditModalOpen(false);
+      closeForm();
       loadData();
     } finally {
       setSaving(false);
@@ -292,15 +305,15 @@ export default function SecretGiftsPage() {
     <AppShell>
       <div className="space-y-6">
         {/* 隐私保护声明条 */}
-        <div className="rounded-2xl p-4 sm:p-5 bg-secret-soft border border-secret/25 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="rounded-2xl p-4 sm:p-5 bg-secret-soft flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-secret text-white flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-secret text-on-accent flex items-center justify-center shrink-0">
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-lg sm:text-xl font-semibold text-ink">
-                  {user?.nickname} 的秘密送礼手账
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-lg sm:text-xl font-semibold text-ink wrap-anywhere">
+                  {user?.nickname}的秘密送礼手账
                 </h1>
                 <Badge tone="secret">
                   <Lock className="w-3 h-3" />
@@ -308,15 +321,15 @@ export default function SecretGiftsPage() {
                 </Badge>
               </div>
               <p className="text-xs text-ink-secondary mt-1 leading-5">
-                此处所有筹备状态、购买渠道、花费金额及上传图片在服务端完全与{partner?.nickname || "伴侣"}隔离。直到你主动点击「确认送出并公开回忆」，惊喜才会显现。
+                只有你能看到筹备细节。点击「确认送出并公开回忆」后，{partner?.nickname || "伴侣"}才能看到这份惊喜。
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <Link href="/partner">
               <Button type="button" variant="secondary" size="sm">
-                去 TA 心愿挑选
+                去挑礼物
               </Button>
             </Link>
             <Button
@@ -333,8 +346,8 @@ export default function SecretGiftsPage() {
         </div>
 
         {/* 阶段筛选 + 花费统计 */}
-        <div className="card-surface rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-0.5 sm:gap-1.5">
             {[
               { value: "ALL", label: "全部" },
               ...SECRET_STAGES.map((s) => ({ value: s.value, label: s.label })),
@@ -343,10 +356,10 @@ export default function SecretGiftsPage() {
                 key={tab.value}
                 type="button"
                 onClick={() => setStageFilter(tab.value)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-medium cursor-pointer transition-colors ${
+                className={`filter-tab ${
                   stageFilter === tab.value
-                    ? "bg-secret text-white"
-                    : "bg-soft text-ink-secondary hover:text-ink"
+                    ? "bg-secret text-on-accent"
+                    : "text-ink-secondary hover:bg-soft hover:text-ink"
                 }`}
               >
                 {tab.label}
@@ -539,18 +552,21 @@ export default function SecretGiftsPage() {
       {/* 新建 / 编辑秘密送礼弹窗 */}
       <Modal
         open={editModalOpen}
-        onClose={() => setEditModalOpen(false)}
+        onClose={closeForm}
         title={editingPlan ? "编辑秘密送礼计划" : "记录秘密送礼计划"}
         subtitle="所有信息仅你可见，完全保密"
       >
         <form onSubmit={handleSavePlan} className="space-y-4">
+          {!editingPlan && <ProductImport state={importer} mode="secret" />}
           <div>
-            <FieldLabel required>礼物名称</FieldLabel>
+            <FieldLabel required={!linkTitle || purchaseUrl !== product.url}>礼物名称</FieldLabel>
             <Input
+              onPaste={editingPlan ? undefined : importer.pasteInTitle}
               value={giftTitle}
               onChange={(e) => setGiftTitle(e.target.value)}
-              placeholder="例如：羊绒围巾 / 定制胶片相册"
-              required
+              placeholder={purchaseUrl === product.url && linkTitle || "例如：羊绒围巾 / 定制胶片相册"}
+              maxLength={120}
+              required={!linkTitle || purchaseUrl !== product.url}
             />
           </div>
 
@@ -664,12 +680,12 @@ export default function SecretGiftsPage() {
             <Button
               type="button"
               variant="secondary"
-              onClick={() => setEditModalOpen(false)}
+              onClick={closeForm}
             >
               取消
             </Button>
-            <Button type="submit" variant="secret" disabled={saving}>
-              {saving ? "保存中..." : "保存秘密计划"}
+            <Button type="submit" variant="secret" disabled={saving || pending}>
+              {saving ? "保存中..." : pending ? "正在识别…" : !giftTitle.trim() && linkTitle && purchaseUrl === product.url ? "先存链接" : "保存秘密计划"}
             </Button>
           </div>
         </form>

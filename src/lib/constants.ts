@@ -74,7 +74,7 @@ export const GIVER_TYPES = [
   { value: "TOGETHER", label: "共同达成" },
 ] as const;
 
-export const PLATFORMS = ["淘宝", "京东", "拼多多", "小红书", "Amazon", "官方店", "其他"] as const;
+export const PLATFORMS = ["淘宝", "京东", "拼多多", "抖音商城", "小红书", "Amazon", "官方店", "其他"] as const;
 
 export function getDesireLabel(value: string) {
   return DESIRE_LEVELS.find((d) => d.value === value)?.label ?? "比较想要";

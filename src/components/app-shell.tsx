@@ -11,7 +11,6 @@ import {
   Lock,
   CalendarHeart,
   BookOpen,
-  Settings,
   Plus,
   Sun,
   Moon,
@@ -27,13 +26,13 @@ import { WishFormModal } from "./wish-form-modal";
 import { cn } from "@/lib/utils";
 
 const DESKTOP_NAV = [
-  { href: "/", label: "小世界", icon: Home },
-  { href: "/wishes", label: "我的心愿", icon: Sparkles },
-  { href: "/partner", label: "TA 的心愿", icon: HeartHandshake },
-  { href: "/shared", label: "共同生活", icon: ShoppingBag },
-  { href: "/secret", label: "秘密送礼", icon: Lock },
-  { href: "/dates", label: "日期", icon: CalendarHeart },
-  { href: "/memories", label: "回忆", icon: BookOpen },
+  { href: "/", label: "小世界" },
+  { href: "/wishes", label: "我的心愿" },
+  { href: "/partner", label: "TA 的心愿" },
+  { href: "/shared", label: "共同生活" },
+  { href: "/secret", label: "秘密送礼" },
+  { href: "/dates", label: "日期" },
+  { href: "/memories", label: "回忆" },
 ];
 
 const MOBILE_BOTTOM_NAV = [
@@ -92,64 +91,45 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-canvas flex flex-col">
       {/* 桌面端顶部栏 */}
-      <header className="sticky top-0 z-30 border-b border-line bg-canvas/90 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-4 xl:gap-6 min-w-0">
+      <header className="sticky top-0 z-30 border-b border-line/75 bg-surface/95 backdrop-blur-md">
+        <div className="max-w-[1248px] mx-auto px-4 sm:px-6 h-15 sm:h-[72px] flex items-center justify-between gap-1">
+          <div className="flex items-center gap-7 xl:gap-12 min-w-0">
             <Link
               href="/"
-              className="flex items-center gap-2 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/50 rounded-xl"
+              aria-label="心愿有期"
+              className="flex items-center gap-1.5 shrink-0 rounded-lg"
             >
-              <BrandMark className="w-8 h-8" />
-              <div className="leading-tight">
-                <span className="font-semibold text-base text-ink block whitespace-nowrap">
-                  心愿有期
-                </span>
-                <span className="text-[11px] text-ink-tertiary hidden xl:block">
-                  Wishday
-                </span>
-              </div>
+              <BrandMark className="size-8 sm:size-9" />
+              <span className="font-bold text-base sm:text-lg tracking-wide whitespace-nowrap max-[350px]:hidden">
+                心愿有期
+              </span>
             </Link>
 
-            <nav
-              aria-label="主导航"
-              className="hidden lg:flex items-center gap-0.5 xl:gap-1"
-            >
+            <nav aria-label="主导航" className="hidden lg:flex items-center gap-5 xl:gap-8">
               {DESKTOP_NAV.map((item) => {
                 const active = pathname === item.href;
-                const Icon = item.icon;
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
+                    aria-current={active ? "page" : undefined}
                     className={cn(
-                      "px-2.5 xl:px-3 py-1.5 rounded-xl text-[13px] xl:text-sm font-medium flex items-center gap-1.5 transition-all duration-200 whitespace-nowrap shrink-0",
+                      "relative py-2 text-sm xl:text-[15px] transition-colors whitespace-nowrap",
                       active
-                        ? item.href === "/secret"
-                          ? "bg-secret-soft text-secret"
-                          : "bg-soft text-ink"
-                        : "text-ink-secondary hover:text-ink hover:bg-soft/60"
+                        ? "font-semibold text-terracotta after:absolute after:-bottom-0.5 after:left-1/2 after:-translate-x-1/2 after:w-5 after:h-[3px] after:rounded-full after:bg-current"
+                        : "text-ink-secondary hover:text-ink"
                     )}
                   >
-                    <Icon
-                      className={cn(
-                        "w-4 h-4 shrink-0",
-                        active && item.href === "/secret"
-                          ? "text-secret"
-                          : active
-                          ? "text-terracotta"
-                          : ""
-                      )}
-                    />
-                    <span>{item.label}</span>
+                    {item.label}
                   </Link>
                 );
               })}
             </nav>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-0.5 sm:gap-2 shrink-0">
             {/* 移动端顶部直达回忆和日期 */}
-            <div className="flex lg:hidden items-center gap-1">
+            <div className="flex lg:hidden items-center">
               <Link
                 href="/dates"
                 className={cn(
@@ -160,7 +140,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 )}
                 aria-label="重要日期"
               >
-                <CalendarHeart className="w-4 h-4" />
+                <CalendarHeart className="size-[18px]" />
                 <span className="hidden sm:inline">日期</span>
               </Link>
               <Link
@@ -173,7 +153,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 )}
                 aria-label="我们的回忆"
               >
-                <BookOpen className="w-4 h-4" />
+                <BookOpen className="size-[18px]" />
                 <span className="hidden sm:inline">回忆</span>
               </Link>
             </div>
@@ -184,7 +164,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   type="button"
                   onClick={handleQuickDemoSwitch}
                   disabled={switchingDemo}
-                  className="hidden sm:inline-flex items-center gap-1.5 h-9 px-2.5 xl:px-3 rounded-xl bg-soft border border-line text-xs text-ink-secondary hover:text-ink transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  className="hidden sm:inline-flex items-center gap-1.5 h-9 px-2.5 rounded-lg text-xs text-ink-secondary hover:bg-soft hover:text-ink transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   title="切换演示账号对比各自看到的秘密送礼与心愿视角"
                 >
                   <ArrowLeftRight className="w-3.5 h-3.5 text-terracotta shrink-0" />
@@ -195,48 +175,49 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Button
               type="button"
               size="sm"
+              aria-label="记心愿"
               onClick={() => setQuickAddOpen(true)}
-              className="h-9 px-3 sm:px-3.5 rounded-xl"
+              className="size-9 sm:w-auto px-0 sm:px-4 sm:text-sm rounded-full sm:rounded-xl mx-1"
             >
-              <Plus className="w-4 h-4" />
+              <Plus className="size-[18px]" />
               <span className="hidden sm:inline">记心愿</span>
             </Button>
 
             <button
               type="button"
               onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-              className="w-9 h-9 rounded-xl border border-line bg-surface text-ink-secondary hover:text-ink flex items-center justify-center transition-colors cursor-pointer shrink-0"
+              className="size-9 rounded-full text-ink-secondary hover:text-ink hover:bg-soft flex items-center justify-center transition-colors cursor-pointer shrink-0"
               aria-label="切换浅色或深色主题"
             >
               {resolvedTheme === "dark" ? (
-                <Sun className="w-4 h-4" />
+                <Sun className="size-[18px]" />
               ) : (
-                <Moon className="w-4 h-4" />
+                <Moon className="size-[18px]" />
               )}
             </button>
 
             <Link
               href="/settings"
               className={cn(
-                "flex items-center gap-1.5 p-1 md:pl-1 md:pr-2.5 rounded-full border transition-colors shrink-0",
+                "flex items-center gap-2 p-1 md:pr-2 rounded-full transition-colors shrink-0",
                 pathname === "/settings"
-                  ? "bg-soft border-line-strong"
-                  : "bg-surface border-line hover:bg-soft"
+                  ? "bg-soft ring-1 ring-line-strong"
+                  : "hover:bg-soft"
               )}
               aria-label="个人设置"
+              title="个人设置"
             >
-              <UserAvatar src={user.avatarUrl} name={user.nickname} size="sm" />
-              <span className="text-xs font-medium text-ink hidden md:inline max-w-[64px] truncate">
+              <UserAvatar src={user.avatarUrl} name={user.nickname} size="sm" className="sm:size-8" />
+              <span className="text-sm font-medium text-ink hidden md:inline max-w-[64px] truncate">
                 {user.nickname}
               </span>
-              <Settings className="w-3.5 h-3.5 text-ink-tertiary hidden md:inline" />
             </Link>
           </div>
         </div>
       </header>
 
       {/* 主内容区（移动端底部预留导航安全区） */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 pt-5 pb-24 lg:pb-12">
+      <main className="flex-1 max-w-[1248px] w-full mx-auto px-4 sm:px-6 pt-5 sm:pt-8 pb-24 lg:pb-12">
         {children}
       </main>
 
@@ -253,6 +234,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link
                 key={item.href}
                 href={item.href}
+                aria-current={active ? "page" : undefined}
                 className={cn(
                   "flex flex-col items-center justify-center gap-1 rounded-xl transition-colors",
                   active

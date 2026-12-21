@@ -59,7 +59,8 @@ export async function GET(request: Request) {
   }
 
   const { searchParams } = new URL(request.url);
-  const scope = searchParams.get("scope") ?? "mine"; // mine | partner | all
+  const requestedScope = searchParams.get("scope");
+  const scope = requestedScope === "partner" || requestedScope === "all" ? requestedScope : "mine";
   const status = searchParams.get("status");
   const category = searchParams.get("category");
   const needType = searchParams.get("needType");
