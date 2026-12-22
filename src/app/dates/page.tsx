@@ -211,7 +211,7 @@ export default function ImportantDatesPage() {
         stage: "PLANNED",
         plannedDate: selectedDate?.countdown.nextDateStr || null,
         occasionId: selectedDate?.id || null,
-        purchaseUrl: wish.links[0]?.url || null,
+        purchaseUrl: wish.links[0]?.canonicalUrl || wish.links[0]?.url || null,
       }),
     });
     const data = await res.json();

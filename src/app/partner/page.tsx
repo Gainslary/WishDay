@@ -87,7 +87,7 @@ export default function PartnerWishesPage() {
           giftImage: wish.coverImage || wish.images[0] || null,
           stage: "SAVED",
           plannedDate: wish.expectedDate || null,
-          purchaseUrl: wish.links[0]?.url || null,
+          purchaseUrl: wish.links[0]?.canonicalUrl || wish.links[0]?.url || null,
         }),
       });
       const data = await res.json();

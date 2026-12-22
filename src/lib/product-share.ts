@@ -201,3 +201,41 @@ export function describeBlockReason(reason: ProductBlockReason, platform: string
   };
   return reasons[reason];
 }
+
+export function parseProductHttpUrl(raw?: string | null): URL | null {
+  const value = raw?.trim();
+  if (!value || !/^https?:\/\/[^/\\\s]/i.test(value) || !URL.canParse(value)) return null;
+  const url = new URL(value);
+  return url.username || url.password ? null : url;
+}
+
+// 平台标签可以手改，商品 ID 与目标域名必须从实际地址识别。
+export function normalizeCanonicalProductUrl(rawUrl: string | null | undefined, _platform?: string): string | null {
+  void _platform;
+  const url = parseProductHttpUrl(rawUrl);
+  if (!url) return null;
+  const { hostname: host, pathname: path, searchParams: query } = url;
+  const id = query.get("id") ?? "";
+  const sku = query.get("skuId") ?? "";
+  if (["item.taobao.com", "detail.tmall.com", "detail.tmall.hk", "h5.m.taobao.com", "item.m.taobao.com"].includes(host)
+    && /^\/(?:awp\/core\/)?(?:item|detail)\.html?\/?$/i.test(path) && /^\d{4,24}$/.test(id)) {
+    const target = host.endsWith(".taobao.com") ? "item.taobao.com" : host;
+    return `https://${target}/item.htm?id=${id}` + (/^\d+$/.test(sku) ? `&skuId=${sku}` : "");
+  }
+  if (["item.jd.com", "item.m.jd.com", "npcitem.jd.hk", "item.jd.hk"].includes(host)) {
+    const product = path.match(/^\/(?:product\/)?(\d+)\.html\/?$/)?.[1] ?? sku;
+    if (/^\d+$/.test(product)) return `https://item.jd.com/${product}.html`;
+  }
+  if (/(^|\.)(yangkeduo|pinduoduo)\.com$/.test(host)) {
+    const goods = query.get("goods_id") ?? "";
+    if (/^\d+$/.test(goods)) return `https://mobile.yangkeduo.com/goods.html?goods_id=${goods}`;
+  }
+  if (/(^|\.)xiaohongshu\.com$/.test(host)) {
+    const match = path.match(/^\/(explore|discovery\/item|goods-detail)\/([A-Za-z0-9_-]{8,64})\/?$/);
+    if (match) return `https://www.xiaohongshu.com/${match[1] === "goods-detail" ? "goods-detail" : "explore"}/${match[2]}`;
+  }
+  if (host === "haohuo.jinritemai.com" && /^\/views\/product\/(item\d*|detail)\/?$/.test(path) && /^\d+$/.test(id)) {
+    return `https://haohuo.jinritemai.com/views/product/item2?id=${id}`;
+  }
+  return null;
+}

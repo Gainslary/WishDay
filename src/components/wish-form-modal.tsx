@@ -23,7 +23,7 @@ import {
 } from "@/lib/constants";
 import { ProductImport, useProductImport } from "./product-import";
 import { savedLinkTitle } from "@/lib/product-hints";
-import { cleanTitleCandidate, detectPlatform, extractUrlFromText } from "@/lib/product-share";
+import { cleanTitleCandidate, detectPlatform, extractUrlFromText, normalizeCanonicalProductUrl } from "@/lib/product-share";
 import { useToast } from "./toast-provider";
 import { Button, FieldLabel, Input, Modal, Select, Textarea } from "./ui";
 
@@ -210,7 +210,15 @@ function WishForm({ initialData, onClose, onSaved }: WishFormProps) {
       const url = extractUrlFromText(patch.url);
       if (url) patch = { url, platform: detectPlatform(url) };
     }
-    setLinks((prev) => prev.map((l, i) => (i === idx ? { ...l, ...patch } : l)));
+    setLinks(prev => prev.map((link, i) => {
+      if (i !== idx) return link;
+      const next = { ...link, ...patch };
+      if (next.url.trim() !== link.url.trim()) {
+        next.canonicalUrl = normalizeCanonicalProductUrl(next.url, next.platform) ?? undefined;
+        next.shareText = undefined;
+      }
+      return next;
+    }));
   };
 
   const removeLink = (idx: number) => {
@@ -227,8 +235,22 @@ function WishForm({ initialData, onClose, onSaved }: WishFormProps) {
     }
 
     const validLinks = links.filter((l) => l.url.trim().length > 0);
-    if (product.url && !validLinks.some(l => URL.canParse(l.url) && new URL(l.url).href === product.url)) {
-      validLinks.unshift({ platform: product.platform, url: product.url });
+    if (product.url) {
+      const index = validLinks.findIndex(l => URL.canParse(l.url) && new URL(l.url).href === product.url);
+      const source = importer.source.trim();
+      const shareText = source && source.length <= 1000 && source !== product.url ? source : undefined;
+      const canonicalUrl = product.canonicalUrl ?? undefined;
+      if (index < 0) {
+        validLinks.unshift({ platform: product.platform, url: product.url, canonicalUrl, shareText });
+      } else {
+        // 重新识别旧短链时补齐信息，解析失败仍保留已保存的口令和商品页。
+        const previous = validLinks[index];
+        validLinks[index] = {
+          ...previous,
+          canonicalUrl: canonicalUrl ?? previous.canonicalUrl,
+          shareText: shareText ?? previous.shareText,
+        };
+      }
     }
     if (validLinks.length > 8) {
       showToast("最多可添加 8 个购买链接", "error");
@@ -255,6 +277,8 @@ function WishForm({ initialData, onClose, onSaved }: WishFormProps) {
         links: validLinks.map((l) => ({
           platform: l.platform,
           url: l.url.trim(),
+          canonicalUrl: l.canonicalUrl,
+          shareText: l.shareText,
           label: l.label?.trim() || undefined,
         })),
         category,

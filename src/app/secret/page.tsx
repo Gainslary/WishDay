@@ -1,5 +1,7 @@
 "use client";
 
+import { productAnchorProps } from "@/lib/app-deep-link";
+
 import { ProductImport, useProductImport } from "@/components/product-import";
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -97,7 +99,8 @@ export default function SecretGiftsPage() {
   const [manualPurchaseChannel, setPurchaseChannel] = useState<string>();
   const purchaseChannel = manualPurchaseChannel ?? (product.platform === "其他" ? "" : product.platform);
   const [manualPurchaseUrl, setPurchaseUrl] = useState<string>();
-  const purchaseUrl = manualPurchaseUrl ?? product.url ?? "";
+  const importedUrl = product.canonicalUrl ?? product.url;
+  const purchaseUrl = manualPurchaseUrl ?? importedUrl ?? "";
   const [occasionId, setOccasionId] = useState("");
   const [secretNote, setSecretNote] = useState("");
   const [saving, setSaving] = useState(false);
@@ -222,7 +225,7 @@ export default function SecretGiftsPage() {
 
   const handleSavePlan = async (e: React.FormEvent) => {
     e.preventDefault();
-    const name = giftTitle.trim() || (purchaseUrl === product.url ? linkTitle : "");
+    const name = giftTitle.trim() || (purchaseUrl === importedUrl ? linkTitle : "");
     if (pending || saving || !name) return;
     setSaving(true);
     try {
@@ -511,7 +514,7 @@ export default function SecretGiftsPage() {
                       </Button>
                       {p.purchaseUrl && (
                         <a
-                          href={p.purchaseUrl}
+                          {...productAnchorProps({ url: p.purchaseUrl }, showToast)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 text-xs text-ink-secondary hover:text-terracotta px-2 py-1"
@@ -559,14 +562,14 @@ export default function SecretGiftsPage() {
         <form onSubmit={handleSavePlan} className="space-y-4">
           {!editingPlan && <ProductImport state={importer} mode="secret" />}
           <div>
-            <FieldLabel required={!linkTitle || purchaseUrl !== product.url}>礼物名称</FieldLabel>
+            <FieldLabel required={!linkTitle || purchaseUrl !== importedUrl}>礼物名称</FieldLabel>
             <Input
               onPaste={editingPlan ? undefined : importer.pasteInTitle}
               value={giftTitle}
               onChange={(e) => setGiftTitle(e.target.value)}
-              placeholder={purchaseUrl === product.url && linkTitle || "例如：羊绒围巾 / 定制胶片相册"}
+              placeholder={purchaseUrl === importedUrl && linkTitle || "例如：羊绒围巾 / 定制胶片相册"}
               maxLength={120}
-              required={!linkTitle || purchaseUrl !== product.url}
+              required={!linkTitle || purchaseUrl !== importedUrl}
             />
           </div>
 
@@ -685,7 +688,7 @@ export default function SecretGiftsPage() {
               取消
             </Button>
             <Button type="submit" variant="secret" disabled={saving || pending}>
-              {saving ? "保存中..." : pending ? "正在识别…" : !giftTitle.trim() && linkTitle && purchaseUrl === product.url ? "先存链接" : "保存秘密计划"}
+              {saving ? "保存中..." : pending ? "正在识别…" : !giftTitle.trim() && linkTitle && purchaseUrl === importedUrl ? "先存链接" : "保存秘密计划"}
             </Button>
           </div>
         </form>

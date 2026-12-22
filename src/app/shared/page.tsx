@@ -1,5 +1,7 @@
 "use client";
 
+import { productAnchorProps } from "@/lib/app-deep-link";
+
 import { ProductImport, useProductImport } from "@/components/product-import";
 import React, { useCallback, useEffect, useState } from "react";
 import {
@@ -74,7 +76,8 @@ export default function SharedListPage() {
   const estimatedBudget = manualEstimatedBudget ?? product.price?.toString() ?? "";
   const [actualSpend, setActualSpend] = useState("");
   const [manualPurchaseUrl, setPurchaseUrl] = useState<string>();
-  const purchaseUrl = manualPurchaseUrl ?? product.url ?? "";
+  const importedUrl = product.canonicalUrl ?? product.url;
+  const purchaseUrl = manualPurchaseUrl ?? importedUrl ?? "";
   const [priority, setPriority] = useState("NORMAL");
   const [status, setStatus] = useState("PENDING");
   const [notes, setNotes] = useState("");
@@ -158,7 +161,7 @@ export default function SharedListPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const name = title.trim() || (purchaseUrl === product.url ? linkTitle : "");
+    const name = title.trim() || (purchaseUrl === importedUrl ? linkTitle : "");
     if (pending || saving || !name) return;
     setSaving(true);
     try {
@@ -397,7 +400,7 @@ export default function SharedListPage() {
                       <div>
                         {item.purchaseUrl && (
                           <a
-                            href={item.purchaseUrl}
+                            {...productAnchorProps({ url: item.purchaseUrl }, showToast)}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 text-xs text-terracotta hover:underline"
@@ -443,14 +446,14 @@ export default function SharedListPage() {
         <form onSubmit={handleSubmit} className="space-y-4">
           {!editing && <ProductImport state={importer} mode="shared" />}
           <div>
-            <FieldLabel required={!linkTitle || purchaseUrl !== product.url}>物品名称</FieldLabel>
+            <FieldLabel required={!linkTitle || purchaseUrl !== importedUrl}>物品名称</FieldLabel>
             <Input
               onPaste={editing ? undefined : importer.pasteInTitle}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder={purchaseUrl === product.url && linkTitle || "例如：极简卧室投影仪 / 洗碗机耗材"}
+              placeholder={purchaseUrl === importedUrl && linkTitle || "例如：极简卧室投影仪 / 洗碗机耗材"}
               maxLength={120}
-              required={!linkTitle || purchaseUrl !== product.url}
+              required={!linkTitle || purchaseUrl !== importedUrl}
             />
           </div>
 
@@ -576,7 +579,7 @@ export default function SharedListPage() {
             </Button>
             <Button type="submit" disabled={saving || pending}>
               <ShoppingBag className="w-4 h-4" />
-              <span>{saving ? "保存中..." : pending ? "正在识别…" : !title.trim() && linkTitle && purchaseUrl === product.url ? "先存链接" : "保存共同物品"}</span>
+              <span>{saving ? "保存中..." : pending ? "正在识别…" : !title.trim() && linkTitle && purchaseUrl === importedUrl ? "先存链接" : "保存共同物品"}</span>
             </Button>
           </div>
         </form>

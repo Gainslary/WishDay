@@ -131,6 +131,8 @@ export function safeJsonParseArray<T>(raw: string | null | undefined, fallback: 
 export interface WishLink {
   platform: string;
   url: string;
+  canonicalUrl?: string;
+  shareText?: string;
   label?: string;
 }
 

@@ -1,6 +1,6 @@
 import { getProductHints, readLinkHints, type ProductHints } from "./product-hints";
 import { parseProductPage } from "./product-page";
-import { describeBlockReason, type ProductBlockReason, extractSpecsFromText, platformFromHostname, suggestCategoryFromTitle } from "./product-share";
+import { describeBlockReason, type ProductBlockReason, extractSpecsFromText, normalizeCanonicalProductUrl, platformFromHostname, suggestCategoryFromTitle } from "./product-share";
 import { fetchPublicResource, isPublicHttpUrl } from "./public-resource";
 
 export {
@@ -14,6 +14,7 @@ export {
 export interface ParsedLinkResult extends ProductHints {
   blockReason?: ProductBlockReason | null;
   finalUrl: string | null;
+  canonicalUrl: string | null;
   coverImage: string | null;
   images: string[];
   description: string | null;
@@ -63,6 +64,7 @@ export async function parseProductShareInput(
   const result: ParsedLinkResult = {
     ...hints,
     url: current?.href ?? null,
+    canonicalUrl: null,
     finalUrl: current?.href ?? null,
     images: [],
     coverImage: null,
@@ -141,5 +143,7 @@ export async function parseProductShareInput(
   result.specs = (result.specs || extractSpecsFromText(result.title ?? ""))?.slice(0, 240) || null;
   result.suggestedCategory = suggestCategoryFromTitle(result.title) ?? hints.suggestedCategory;
   Object.assign(result, describeProduct(result));
+  result.canonicalUrl = normalizeCanonicalProductUrl(result.finalUrl, result.platform)
+    ?? normalizeCanonicalProductUrl(result.url, result.platform);
   return result;
 }

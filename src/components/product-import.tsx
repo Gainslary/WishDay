@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ClipboardPaste, Link2, Loader2, RefreshCw, X } from "lucide-react";
 import { getProductHints, MAX_SHARE_LENGTH, savedLinkTitle } from "@/lib/product-hints";
-import { describeBlockReason, extractUrlFromText } from "@/lib/product-share";
+import { describeBlockReason, extractUrlFromText, normalizeCanonicalProductUrl } from "@/lib/product-share";
 import type { ParsedLinkResult } from "@/lib/link-parser";
 import { Textarea } from "./ui";
 
@@ -55,7 +55,7 @@ export function useProductImport(scope: "SPACE" | "SECRET" = "SPACE") {
     };
   }, [source, local.url, scope, attempt]);
 
-  const product = response ?? { ...local, images: [] as string[], coverImage: null, notice: "", blockReason: null };
+  const product = response ?? { ...local, canonicalUrl: normalizeCanonicalProductUrl(local.url, local.platform), images: [] as string[], coverImage: null, notice: "", blockReason: null };
   const pending = Boolean(local.url && response === undefined);
   const linkTitle = product.url ? savedLinkTitle(product.platform, product.url) : "";
   const skip = () => {

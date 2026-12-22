@@ -2,7 +2,9 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { copyProductLinkText, productAnchorProps } from "@/lib/app-deep-link";
 import {
+  Copy,
   ExternalLink,
   Gift,
   CheckCircle2,
@@ -202,7 +204,7 @@ export function WishDetailModal({
           stage: secretStage,
           plannedDate: plannedDate || null,
           occasionId: secretOccasionId || null,
-          purchaseUrl: wish.links[0]?.url || null,
+          purchaseUrl: wish.links[0]?.canonicalUrl || wish.links[0]?.url || null,
           secretNote: secretNote.trim() || null,
         }),
       });
@@ -349,18 +351,31 @@ export function WishDetailModal({
                 商品购买链接
               </div>
               <div className="flex flex-wrap gap-2">
-                {wish.links.map((link, idx) => (
-                  <a
-                    key={idx}
-                    href={link.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-soft border border-line hover:border-terracotta/50 text-sm text-ink transition-colors"
-                  >
-                    <span>前往 {link.platform}</span>
-                    <ExternalLink className="w-3.5 h-3.5 text-terracotta" />
-                  </a>
-                ))}
+                {wish.links.map((link, idx) => {
+                  const copyLabel = link.shareText?.trim() ? "复制口令" : "复制链接";
+                  return (
+                    <div className="inline-flex items-center gap-1" key={idx}>
+                      <a
+                        {...productAnchorProps(link, showToast)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-soft border border-line hover:border-terracotta/50 text-sm text-ink transition-colors"
+                      >
+                        <span>前往 {link.platform}</span>
+                        <ExternalLink className="w-3.5 h-3.5 text-terracotta" />
+                      </a>
+                      <button
+                        type="button"
+                        title={copyLabel}
+                        aria-label={copyLabel}
+                        className="p-2 rounded-xl text-ink-secondary hover:bg-soft hover:text-terracotta"
+                        onClick={() => void copyProductLinkText(link, showToast)}
+                      >
+                        <Copy className="size-4" />
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}

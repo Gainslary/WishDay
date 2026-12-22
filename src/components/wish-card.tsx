@@ -1,5 +1,8 @@
 "use client";
 
+import { productAnchorProps } from "@/lib/app-deep-link";
+import { useToast } from "@/components/toast-provider";
+
 import React from "react";
 import {
   ExternalLink,
@@ -73,6 +76,7 @@ export function WishCard({
   onSelect: (wish: WishDTO) => void;
   onQuickSecret?: (wish: WishDTO) => void;
 }) {
+  const { showToast } = useToast();
   const cover = wish.coverImage || wish.images[0] || null;
   const priceText = formatPriceRange(wish.priceMin, wish.priceMax);
 
@@ -200,7 +204,7 @@ export function WishCard({
       <div className="flex flex-wrap items-center justify-between gap-x-1 gap-y-1 mt-1.5 text-xs sm:text-[13px]">
         {compact && wish.links.length > 0 ? (
           <a
-            href={wish.links[0].url}
+            {...productAnchorProps(wish.links[0], showToast)}
             target="_blank"
             rel="noopener noreferrer"
             aria-label={`在${wish.links[0].platform}查看${wish.title}，${priceText}`}
@@ -250,7 +254,7 @@ export function WishCard({
             ) : (
               wish.links.length > 0 && (
                 <a
-                  href={wish.links[0].url}
+                  {...productAnchorProps(wish.links[0], showToast)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="relative inline-flex items-center gap-1 text-ink-secondary hover:text-terracotta transition-colors"

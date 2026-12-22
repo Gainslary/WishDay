@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseProductHttpUrl } from "./product-share";
 
 export const wishLinkSchema = z.object({
   platform: z.string().trim().min(1).max(30),
@@ -7,6 +8,10 @@ export const wishLinkSchema = z.object({
     .trim()
     .url("请输入有效的商品链接地址")
     .refine((u) => /^https?:\/\//i.test(u), "仅支持 http 或 https 链接"),
+  canonicalUrl: z.string().trim().max(2000)
+    .refine(value => !value || Boolean(parseProductHttpUrl(value)), "请输入有效的 http 或 https 商品链接")
+    .transform(value => value || undefined).optional(),
+  shareText: z.string().trim().max(1000).optional(),
   label: z.string().trim().max(50).optional(),
 });
 
