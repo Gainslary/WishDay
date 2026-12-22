@@ -1,6 +1,6 @@
 import { getProductHints, readLinkHints, type ProductHints } from "./product-hints";
 import { parseProductPage } from "./product-page";
-import { extractSpecsFromText, platformFromHostname, suggestCategoryFromTitle } from "./product-share";
+import { describeBlockReason, type ProductBlockReason, extractSpecsFromText, platformFromHostname, suggestCategoryFromTitle } from "./product-share";
 import { fetchPublicResource, isPublicHttpUrl } from "./public-resource";
 
 export {
@@ -12,6 +12,7 @@ export {
 } from "./product-share";
 
 export interface ParsedLinkResult extends ProductHints {
+  blockReason?: ProductBlockReason | null;
   finalUrl: string | null;
   coverImage: string | null;
   images: string[];
@@ -29,7 +30,7 @@ function decodePage(body: Buffer, contentType: string) {
     : body.toString("utf8");
 }
 
-export function describeProduct(result: ProductHints & { coverImage: string | null }) {
+export function describeProduct(result: ProductHints & Pick<ParsedLinkResult, "coverImage" | "blockReason">) {
   const extractedFields: string[] = [];
   if (result.title) extractedFields.push("物品名称");
   if (result.price != null) extractedFields.push("参考价格");
@@ -37,12 +38,18 @@ export function describeProduct(result: ProductHints & { coverImage: string | nu
   if (result.suggestedCategory) extractedFields.push("分类");
   if (result.coverImage) extractedFields.push("封面图");
   if (result.url) extractedFields.push("购买链接");
-  const notice = result.title
-    ? `已识别${extractedFields.join("、")}，请核对后保存。`
+  const blockReason = result.blockReason ?? (result.url && !result.coverImage ? "NO_IMAGE" : null);
+  const notice = blockReason
+    ? "已识别" + extractedFields.join("、") + "；" + describeBlockReason(blockReason, result.platform) + "。" +
+      (!result.title ? "可先保存链接。" : "") +
+      (!result.coverImage ? "可传截图或粘贴图片链接。" : "") +
+      (result.price == null ? "价格可手动填写。" : "")
+    : result.title
+    ? `已识别${extractedFields.join("、")}，${result.price == null ? "未读到价格，可手动填写。" : "请核对后保存。"}`
     : result.url
     ? "未读到商品名，可直接保存链接，或换成带商品名的完整分享文案。"
     : "请粘贴完整的商品分享文案或填写名称。";
-  return { extractedFields, notice };
+  return { extractedFields, notice, blockReason };
 }
 
 export async function parseProductShareInput(
@@ -68,43 +75,64 @@ export async function parseProductShareInput(
   const abort = signal ? AbortSignal.any([signal, deadline]) : deadline;
   const seen = new Set<string>();
 
+  function addImages(links: string[]) {
+    const images = links.filter(link => {
+      try { return isPublicHttpUrl(new URL(link)); } catch { return false; }
+    });
+    result.images = [...new Set([...images, ...result.images])].slice(0, 4);
+    return images.length > 0;
+  }
+
+  // 下一跳可能直接超时，先保存已校验地址上的分享信息。
+  function rememberLink(url: URL) {
+    result.finalUrl = url.href;
+    const platform = platformFromHostname(url.hostname);
+    if (platform !== "其他") result.platform = platform;
+    const query = readLinkHints(url);
+    if (query.title) result.title = query.title;
+    if (hints.price == null && query.price != null) {
+      result.price = query.price;
+      result.priceMax = query.priceMax;
+    }
+    result.specs = hints.specs ?? query.specs ?? result.specs;
+    const image = query.image && addImages([query.image]);
+    return { query, hasImage: Boolean(image) };
+  }
+  if (current) rememberLink(current);
+
   // HTTP 跳转由加载器逐跳校验。这里只跟随页面中明确给出的商品跳转，不执行脚本。
   while (current && seen.size < 3 && !seen.has(current.href) && !abort.aborted) {
     seen.add(current.href);
     try {
-      const { url, body, contentType } = await load(current, "page", abort, (next) => {
-        const card = readLinkHints(next);
-        return Boolean(card.title && card.image && card.price);
+      const { url, body, contentType } = await load(current, "page", abort, next => {
+        const { query, hasImage } = rememberLink(next);
+        return Boolean(query.title && query.price && hasImage && result.platform === "抖音商城");
       });
       seen.add(url.href);
-      result.finalUrl = url.href;
-      const platform = platformFromHostname(url.hostname);
-      if (platform !== "其他") result.platform = platform;
+      const { query, hasImage } = rememberLink(url);
       const html = !contentType || /html/i.test(contentType) ? decodePage(body, contentType) : "";
       const page = parseProductPage(html, url, result.platform);
-      const query = readLinkHints(url);
-      const title = query.image && query.title ? query.title : page.title ?? query.title;
-      const price = page.price ?? query.price;
-      // 文案里的到手价、区间和选中型号通常比商品默认 SKU 更贴近用户的选择。
-      if (title && !page.redirectUrl) result.title = title.slice(0, 120);
-      else if (!result.title && title) result.title = title.slice(0, 120);
-      if (hints.price == null && price != null && price > 0 && price <= 10_000_000) {
-        result.price = price;
-        result.priceMax = page.price != null ? page.priceMax : query.priceMax;
+      result.blockReason = page.blockReason;
+      if (page.title && !(hasImage && query.title) && (!page.redirectUrl || !result.title)) {
+        result.title = page.title;
       }
-      result.specs = hints.specs ?? page.specs ?? query.specs ?? result.specs;
+      // 分享文案中的到手价、区间和选中型号优先于默认 SKU。
+      if (hints.price == null && page.price != null) {
+        result.price = page.price;
+        result.priceMax = page.priceMax;
+      }
+      result.specs = hints.specs ?? page.specs ?? result.specs;
       result.description = page.description?.slice(0, 1000) || result.description;
-      const candidates = query.image ? [query.image, ...page.images] : page.images;
-      const images = candidates.filter(link => {
-        try { return isPublicHttpUrl(new URL(link)); } catch { return false; }
-      });
-      result.images = [...new Set([...images, ...result.images])].slice(0, 4);
-      result.fetchedLive ||= Boolean(title || price || images.length || page.specs);
+      const pageImage = addImages(page.images);
+      result.fetchedLive ||= Boolean(page.title || page.price || pageImage || page.specs ||
+        query.title || query.price || hasImage);
       if (!page.redirectUrl || (page.title && (page.images.length || page.price))) break;
       const next = new URL(page.redirectUrl, url);
       current = isPublicHttpUrl(next) ? next : null;
-    } catch {
-      // 登录页、网络失败或缺失的页面数据均不影响保存分享文案和原链接。
+      if (current) rememberLink(current);
+    } catch (error) {
+      result.blockReason = error instanceof Error && /^HTTP (404|410)$/.test(error.message)
+        ? "NOT_FOUND" : "NETWORK_ERROR";
       break;
     }
   }

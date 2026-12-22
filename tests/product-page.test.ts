@@ -114,3 +114,20 @@ test("验证页面不提取误导性图片、推荐商品和跳转", () => {
   assert.equal(result.redirectUrl, null);
   assert.deepEqual(result.images, []);
 });
+
+test("淘宝网关脚本、验证和失效页不采集站点信息", () => {
+  for (const [html, reason] of [
+    ['<script>location.replace("https://login.m.taobao.com/")</script>', "LOGIN_REQUIRED"],
+    ['<script>window._config_ = {"action": "login"}</script>', "LOGIN_REQUIRED"],
+    ['<script>window._config_.action="login"</script>', "LOGIN_REQUIRED"],
+    ["<title>安全验证</title>", "VERIFICATION"],
+    ["<title>商品已下架</title>", "NOT_FOUND"],
+  ]) {
+    const page = parseProductPage(html + '<meta property="og:image" content="/logo.jpg"><h1 itemprop="name">站点导航</h1>',
+      new URL("https://item.taobao.com/item.htm"), "淘宝");
+    assert.equal(page.blockReason, reason);
+    assert.equal(page.title, null);
+    assert.equal(page.redirectUrl, null);
+    assert.deepEqual(page.images, []);
+  }
+});

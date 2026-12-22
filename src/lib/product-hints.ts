@@ -55,16 +55,35 @@ export function readLinkHints(url: URL) {
   const read = (...keys: string[]) => keys.map(key => params.get(key)?.trim()).find(Boolean);
   const title = cleanTitleCandidate(read(
     "goods_name", "goodsName", "skuName", "itemName", "product_name",
-    "product_title", "share_title", "shareTitle", "itemTitle", "title"
+    "product_title", "share_title", "shareTitle", "itemTitle", "xTitle", "skuTitle", "title"
   ) ?? "");
-  const amount = read("priceText", "price_text", "price_yuan", "priceYuan");
-  const prices = extractPricesFromText(amount ? "价格 " + amount : "");
+  let price: number | null = null;
+  let priceMax: number | null = null;
+  for (const key of ["priceText", "price_text", "price_yuan", "priceYuan", "price", "zk_final_price", "item_price", "salePrice"]) {
+    const raw = params.get(key)?.trim();
+    if (!raw) continue;
+    const parts = raw.split(/\s*[-~～至—]\s*/);
+    if (parts.length > 2 || !parts.every(part =>
+      /^(?:[¥￥]|RMB|CNY)?\s*(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?\s*元?$/i.test(part))) continue;
+    const [low, high = low] = parts.map(part => Number(part.replace(/[^\d.]/g, "")));
+    if (low > 0 && high >= low && high <= 10_000_000) {
+      price = low;
+      priceMax = high > low ? high : null;
+      break;
+    }
+  }
+  const image = [card?.image, ...["xImage", "picUrl", "pic_url", "imgUrl"].map(key => params.get(key)?.trim())]
+    .find((value): value is string => {
+      if (!value || !/^https?:\/\/\S+$/i.test(value) || !URL.canParse(value)) return false;
+      const url = new URL(value);
+      return !url.username && !url.password;
+    });
   return {
     title: card?.title ?? (isGarbageTitle(title) ? null : title.slice(0, 120)),
     specs: read("skuText", "specs", "selectedSku")?.slice(0, 240) || null,
-    price: card?.price ?? prices.price,
-    priceMax: card?.price ? card.priceMax : prices.priceMax,
-    image: card?.image,
+    price: card?.price ?? price,
+    priceMax: card?.price ? card.priceMax : priceMax,
+    image,
   };
 }
 

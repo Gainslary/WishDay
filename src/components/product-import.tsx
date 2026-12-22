@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ClipboardPaste, Link2, Loader2, RefreshCw, X } from "lucide-react";
 import { getProductHints, MAX_SHARE_LENGTH, savedLinkTitle } from "@/lib/product-hints";
-import { extractUrlFromText } from "@/lib/product-share";
+import { describeBlockReason, extractUrlFromText } from "@/lib/product-share";
 import type { ParsedLinkResult } from "@/lib/link-parser";
 import { Textarea } from "./ui";
 
@@ -55,7 +55,7 @@ export function useProductImport(scope: "SPACE" | "SECRET" = "SPACE") {
     };
   }, [source, local.url, scope, attempt]);
 
-  const product = response ?? { ...local, images: [] as string[], coverImage: null };
+  const product = response ?? { ...local, images: [] as string[], coverImage: null, notice: "", blockReason: null };
   const pending = Boolean(local.url && response === undefined);
   const linkTitle = product.url ? savedLinkTitle(product.platform, product.url) : "";
   const skip = () => {
@@ -92,6 +92,17 @@ export function ProductImport({ state, mode = "wish" }: {
     product.coverImage && "封面",
     product.url && "链接",
   ].filter(Boolean);
+
+  function serverNotice() {
+    if (mode === "wish") return product.notice;
+    const summary = fields.length ? "已识别" + fields.join("、") : "未读到商品信息";
+    const reference = mode === "secret" && product.price != null ? "，参考价 ¥" + product.price : "";
+    const reason = product.blockReason ? describeBlockReason(product.blockReason, product.platform) + "。" : "";
+    const nameHelp = !product.title && product.url ? "未读到名称，可先保存链接。" : "";
+    const imageHelp = !product.coverImage ? "可上传图片或粘贴图片链接。" : "";
+    const priceHelp = mode === "secret" ? "实付金额可在购买后填写。" : product.price == null ? "预算可手动填写。" : "";
+    return summary + reference + "。" + (reason + nameHelp + imageHelp + priceHelp || "请核对后保存。");
+  }
 
   async function paste() {
     try {
@@ -157,6 +168,8 @@ export function ProductImport({ state, mode = "wish" }: {
           <span className="flex items-center gap-1.5">
             <Loader2 className="size-3.5 animate-spin" />正在从商品页补全信息…
           </span>
+        ) : product.notice ? (
+          serverNotice()
         ) : product.title ? (
           <>已识别{fields.join("、")}{mode === "secret" && product.price != null ? "，参考价 ¥" + product.price : "，请核对后保存。"}</>
         ) : product.url ? (

@@ -3,6 +3,7 @@ import { cleanTitleCandidate, extractSpecsFromText, isGarbageTitle } from "./pro
 type Fields = Record<string, unknown>;
 type Prices = { price: number; priceMax: number | null };
 type ProductPage = {
+  blockReason?: "LOGIN_REQUIRED" | "VERIFICATION" | "NOT_FOUND";
   title: string | null;
   images: string[];
   price: number | null;
@@ -222,9 +223,18 @@ export function parseProductPage(html: string, url: URL, platform: string): Prod
   };
   html = html.slice(0, 1_000_000);
   const documentTitle = text(html.match(/<title\b[^>]{0,256}>([^<]{1,1024})<\/title>/i)?.[1]);
-  if (/登录|安全验证|访问验证|人机验证|访问受限|页面不见了|页面不存在|验证码|滑块验证|captcha|access denied|just a moment/i.test(documentTitle ?? "") ||
-      /^(?:login|passport|captcha)\./i.test(url.hostname) ||
-      /\/(?:404|login|captcha|verify)(?:[./]|$)/i.test(url.pathname)) return empty;
+  if (/页面不见了|页面不存在|已下架|已失效|404|not found/i.test(documentTitle ?? "") ||
+      /\/404(?:[./]|$)/.test(url.pathname)) return { ...empty, blockReason: "NOT_FOUND" };
+  if (/登录|sign in|log in/i.test(documentTitle ?? "") || /^(?:login|passport)\./i.test(url.hostname) ||
+      /\/(?:login|login_jump|_____tmd_____)(?:[./]|$)/i.test(url.pathname) ||
+      /_____tmd_____|login_jump|_config_\s*(?:\.action\s*=\s*|=\s*\{[^;]{0,8192}?["']?action["']?\s*:\s*)["']login["']/i.test(html) ||
+      /(?:location|redirect|url)[^;<]{0,150}\/\/login\.(?:m\.)?taobao\.com\b/i.test(html.replaceAll("\\/", "/"))) {
+    return { ...empty, blockReason: "LOGIN_REQUIRED" };
+  }
+  if (/安全验证|访问验证|人机验证|验证中心|访问受限|验证码|滑块验证|captcha|access denied|just a moment|security check/i.test(documentTitle ?? "") ||
+      /^captcha\./i.test(url.hostname) || /\/(?:captcha|verify)(?:[./]|$)/i.test(url.pathname)) {
+    return { ...empty, blockReason: "VERIFICATION" };
+  }
 
   const meta = new Map<string, string>();
   const socialImages: string[] = [];

@@ -26,7 +26,10 @@ function normalize(text: string) {
 
 function parseLink(raw: string) {
   const explicit = /^https?:\/\//i.test(raw);
-  const url = (explicit ? "" : "https://") + raw.replace(/[.,;!'?)\]]+$/, "");
+  let link = raw.replace(/[.,;!')\]]+$/, "");
+  // 已有查询串时，末尾问号可能是脱敏价格的一部分。
+  if (link.endsWith("?") && link.indexOf("?") === link.length - 1) link = link.slice(0, -1);
+  const url = (explicit ? "" : "https://") + link;
   try {
     const parsed = new URL(url);
     if (parsed.username || parsed.password) return null;
@@ -68,13 +71,15 @@ function withoutLinksAndTokens(text: string): string {
 }
 
 export function cleanTitleCandidate(raw: string): string {
-  return raw
+  const title = raw
     .replace(/\s+/g, " ")
     .replace(/[【〖]图片\s*价格\s*品牌\s*(?:评论|报价)[】〗]\s*[-–—]?\s*京东(?:商城)?$/i, "")
     .replace(/(?:\s+[-–—]\s+[^|]{1,40})?\s*\|\s*小红书\s*[-–—].*$/, "")
     .replace(/\s*[-–—|_]\s*(淘宝网?|tmall\.com天猫|天猫|京东商城|京东|拼多多|抖音(?:商城)?|小红书|Amazon(?:\.[a-z.]+)?)$/i, "")
     .replace(/^[\s\-–—:：|,，。、!！?？·•]+|[\s\-–—:：|,，。、!！?？·•]+$/g, "")
     .trim();
+  const shorter = title.replace(/[\s\-–—|_·]*(?:官方)?(?:海外)?(?:旗舰店|自营店|专卖店|专营店)$/, "");
+  return isGarbageTitle(shorter) ? title : shorter;
 }
 
 export function isGarbageTitle(title: string | null | undefined): boolean {
@@ -120,10 +125,18 @@ export function extractPricesFromText(text: string) {
 const specField = /(?:已选(?:规格)?|规格(?:型号)?|颜色(?:分类)?|尺码|尺寸|容量|型号|款式|色号|版本)\s*[:：]\s*/g;
 
 export function extractSpecsFromText(text: string): string | null {
-  const fields = withoutLinksAndTokens(text).split(specField).slice(1);
+  const source = withoutLinksAndTokens(text);
+  const fields = source.split(specField).slice(1);
   const specs = fields.map((field) =>
     cleanTitleCandidate(field.split(/[。！？\n；;|【】「」¥￥]|(?:到手价|券后价|拼单价|价格|点击|复制|打开)/)[0])
   ).filter((value) => value && value.length <= 60);
+  const unit = /(?<![\d.])(?:[1-9]\d*|0)(?:\.\d+)?\s*(?:kg|g|ml|l|千克|克|磅|毫升|升|片|盒|粒|罐|袋|瓶|支|包)(?![a-z])/gi;
+  const key = (value: string) => value.replace(/\s/g, "").toLowerCase();
+  const seen = new Set(specs.flatMap(value => (value.match(unit) ?? []).map(key)));
+  for (const [value] of source.matchAll(unit)) {
+    if (parseFloat(value) > 0 && !seen.has(key(value))) specs.push(value);
+    seen.add(key(value));
+  }
   return [...new Set(specs)].join(" · ").slice(0, 240) || null;
 }
 
@@ -168,9 +181,23 @@ export function suggestCategoryFromTitle(title: string | null): string | null {
   if (/(相机|镜头|耳机|键盘|鼠标|音箱|手机|iphone|ipad|airpods|手表|手环|充电|显示器|电脑|switch|ps5|kindle|胶片|数码)/.test(t)) return "数码科技";
   if (/(门票|酒店|露营|帐篷|行李箱|登山|徒步|温泉|机票|旅行)/.test(t)) return "体验旅行";
   if (/(面霜|精华|水乳|口红|唇膏|香水|防晒|眼霜|面膜|洁面|洗发|护发|吹风机|剃须刀|美容仪|护肤|彩妆)/.test(t)) return "美妆护肤";
-  if (/(咖啡|手冲|茶具|茶叶|零食|巧克力|蛋糕|酒|茅台|抹茶|滤杯|磨豆|保温杯|水杯)/.test(t)) return "美食咖啡";
-  if (/(香薰|蜡烛|投影|台灯|落地灯|床品|四件套|枕头|被子|收纳|花瓶|地毯|沙发|锅|碗|盘|空气炸锅|吸尘器|加湿器|除湿)/.test(t)) return "家居生活";
+  if (/(蛋白粉|营养品|代餐|麦片|饮品|饮料|保健食品|咖啡|手冲|茶具|茶叶|零食|巧克力|蛋糕|酒|茅台|抹茶|滤杯|磨豆|保温杯|水杯)/.test(t)) return "美食咖啡";
+  if (/(筋膜枪|瑜伽垫|哑铃|弹力带|壶铃|香薰|蜡烛|投影|台灯|落地灯|床品|四件套|枕头|被子|收纳|花瓶|地毯|沙发|锅|碗|盘|空气炸锅|吸尘器|加湿器|除湿)/.test(t)) return "家居生活";
   if (/(围巾|大衣|毛衣|外套|裙|裤|鞋|靴|袜|背包|箱包|包包|手提包|挎包|钱包|睡衣|家居服|羊绒|羽绒|衬衫|t恤|卫衣|帽子|项链|耳环|戒指|腕表)/.test(t)) return "服饰鞋包";
   if (/(书|小说|手账|钢笔|墨水|文具|画册|黑胶|唱片|拼图|乐高|积木)/.test(t)) return "书籍文创";
   return null;
+}
+
+export type ProductBlockReason = "LOGIN_REQUIRED" | "VERIFICATION" | "NOT_FOUND" | "NETWORK_ERROR" | "NO_IMAGE";
+
+export function describeBlockReason(reason: ProductBlockReason, platform: string) {
+  const site = platform === "其他" ? "商品" : platform;
+  const reasons = {
+    LOGIN_REQUIRED: site + "页面需要登录验证",
+    VERIFICATION: site + "页面需要安全验证",
+    NOT_FOUND: "商品已下架或链接已失效",
+    NETWORK_ERROR: "暂时无法访问商品页",
+    NO_IMAGE: "未能获取商品主图",
+  };
+  return reasons[reason];
 }

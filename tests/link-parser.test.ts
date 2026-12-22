@@ -81,3 +81,61 @@ test("拼多多文案在页面无商品数据时保留拼单价，网址参数�
   assert.equal(getProductHints(link).price, null);
   assert.equal(savedLinkTitle(result.platform, link), "拼多多链接 #9031229088");
 });
+
+test("淘宝中间页跳转后遭遇登录墙或超时，保留商品参数和原始短链", async () => {
+  const input = "https://e.tb.cn/h.demo";
+  for (const timeout of [false, true]) {
+    const next = new URL("https://item.taobao.com/item.htm?id=123&price=301.9");
+    next.searchParams.set("xTitle", "蛋白粉500g 官方旗舰店");
+    if (timeout) next.searchParams.set("xImage", image);
+    const calls: string[] = [];
+    const result = await parseProductShareInput(input, undefined, async url => {
+      calls.push(url.href);
+      if (url.href === input) return { url, contentType: "text/html", body: Buffer.from("<script>var url='" + next.href + "';</script>") };
+      if (timeout) throw new Error("timeout");
+      return { url, contentType: "text/html", body: Buffer.from('<script>location.href="/_____tmd_____/login_jump"</script><meta property="og:image" content="/logo.png">') };
+    });
+    assert.deepEqual(calls, [input, next.href]);
+    assert.equal(result.url, input);
+    assert.equal(result.finalUrl, next.href);
+    assert.equal(result.title, "蛋白粉500g");
+    assert.equal(result.specs, "500g");
+    assert.equal(result.price, 301.9);
+    assert.equal(result.coverImage, timeout ? image : null);
+    assert.equal(result.blockReason, timeout ? "NETWORK_ERROR" : "LOGIN_REQUIRED");
+    assert.match(result.notice, timeout ? /无法访问/ : /淘宝页面需要登录验证.*粘贴图片链接/);
+  }
+});
+
+test("HTTP 跳转后保留有效价格，过滤内网配图和脱敏金额", async () => {
+  const base = "https://item.taobao.com/item.htm?";
+  for (const price of ["0", "-1", "1*9", "31%3F", "31?", "301.9abc", "10000001", "1e3", "1.234"]) {
+    assert.equal(getProductHints(base + "price=" + price).price, null);
+  }
+  for (const key of ["price", "salePrice", "item_price", "zk_final_price"]) {
+    assert.equal(getProductHints(base + "priceText=***&" + key + "=10000000").price, 10000000);
+  }
+  const result = await parseProductShareInput("https://e.tb.cn/demo", undefined, async (url, kind, signal, redirect) => {
+    redirect?.(new URL(base + "price=301.9&picUrl=http://127.0.0.1/logo.jpg"));
+    throw new Error("timeout");
+  });
+  assert.equal(result.price, 301.9);
+  assert.equal(result.coverImage, null);
+});
+
+test("图片参数必须使用有效 HTTP(S) 地址，缺图时提示补图", async () => {
+  const load = async (url: URL) => ({ url, contentType: "text/html", body: Buffer.alloc(0) });
+  for (const key of ["xImage", "picUrl", "pic_url", "imgUrl"]) {
+    const link = new URL("https://item.taobao.com/item.htm?priceText=99-129");
+    link.searchParams.set("skuTitle", "筋膜枪旗舰版");
+    link.searchParams.set(key, image);
+    const result = await parseProductShareInput(link.href, undefined, load);
+    assert.equal(result.title, "筋膜枪旗舰版");
+    assert.equal(result.priceMax, 129);
+    assert.equal(result.coverImage, image);
+    assert.equal(result.blockReason, null);
+  }
+  const missing = await parseProductShareInput("https://item.taobao.com/item.htm?xImage=javascript:bad", undefined, load);
+  assert.equal(missing.blockReason, "NO_IMAGE");
+  assert.match(missing.notice, /未能获取商品主图/);
+});

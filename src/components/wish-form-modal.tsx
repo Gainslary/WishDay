@@ -2,6 +2,8 @@
 
 import React, { useState } from "react";
 import {
+  ClipboardPaste,
+  Search,
   Link2,
   Loader2,
   Plus,
@@ -21,7 +23,7 @@ import {
 } from "@/lib/constants";
 import { ProductImport, useProductImport } from "./product-import";
 import { savedLinkTitle } from "@/lib/product-hints";
-import { detectPlatform, extractUrlFromText } from "@/lib/product-share";
+import { cleanTitleCandidate, detectPlatform, extractUrlFromText } from "@/lib/product-share";
 import { useToast } from "./toast-provider";
 import { Button, FieldLabel, Input, Modal, Select, Textarea } from "./ui";
 
@@ -103,7 +105,8 @@ function WishForm({ initialData, onClose, onSaved }: WishFormProps) {
   const [manualImageUrl, setManualImageUrl] = useState("");
 
   const uploadFiles = async (fileList: File[]) => {
-    if (fileList.length === 0) return;
+    if (fileList.length === 0) return false;
+    let uploaded = 0;
     setUploading(true);
     try {
       for (const file of fileList) {
@@ -119,6 +122,7 @@ function WishForm({ initialData, onClose, onSaved }: WishFormProps) {
           showToast(data.error || "图片上传失败", "error");
           continue;
         }
+        uploaded++;
         setImages((prev) => [...prev, data.url]);
         setCoverImage((prev) => prev || data.url);
       }
@@ -127,6 +131,7 @@ function WishForm({ initialData, onClose, onSaved }: WishFormProps) {
     } finally {
       setUploading(false);
     }
+    return uploaded === fileList.length;
   };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -148,20 +153,46 @@ function WishForm({ initialData, onClose, onSaved }: WishFormProps) {
     }
     if (imageFiles.length > 0) {
       e.preventDefault();
-      await uploadFiles(imageFiles);
-      showToast("已从剪贴板上传截图为物品图片");
+      if (await uploadFiles(imageFiles)) showToast("已从剪贴板上传截图为物品图片");
     }
   };
 
-  const addImageByUrl = () => {
-    const trimmed = manualImageUrl.trim();
-    if (!/^https?:\/\//i.test(trimmed)) {
+  const imageField = React.useRef<HTMLDivElement>(null);
+  const searchTitle = cleanTitleCandidate(manualTitle ?? product.title ?? "");
+
+  const addImageByUrl = (value: string) => {
+    const trimmed = value.trim();
+    const url = URL.canParse(trimmed) ? new URL(trimmed) : null;
+    if (!url || !/^https?:\/\/\S+$/i.test(trimmed) || url.username || url.password) {
+      imageField.current?.querySelector("input")?.focus();
       showToast("请输入 http 或 https 开头的图片网址", "error");
       return;
     }
     setImages((prev) => [...prev, trimmed]);
     setCoverImage((prev) => prev || trimmed);
     setManualImageUrl("");
+  };
+
+  const pasteImage = async () => {
+    try {
+      const items = await navigator.clipboard.read?.();
+      for (const item of items ?? []) {
+        const type = item.types.find(t => /^image\/(png|jpeg|webp|gif)$/.test(t));
+        if (type) {
+          const blob = await item.getType(type);
+          const file = new File([blob], "clipboard." + type.split("/")[1], { type });
+          if (await uploadFiles([file])) showToast("已从剪贴板上传图片");
+          return;
+        }
+      }
+      const plain = items?.find(item => item.types.includes("text/plain"));
+      const link = (plain ? await (await plain.getType("text/plain")).text() : await navigator.clipboard.readText()).trim();
+      if (/^https?:\/\/\S+$/i.test(link) && URL.canParse(link)) return addImageByUrl(link);
+    } catch {
+      // 非安全上下文或未授权时允许手动粘贴。
+    }
+    imageField.current?.querySelector("input")?.focus();
+    showToast("未检测到剪贴板图片或链接，可在下方粘贴图片地址");
   };
 
   const removeImage = (url: string) => {
@@ -388,6 +419,25 @@ function WishForm({ initialData, onClose, onSaved }: WishFormProps) {
               className="hidden"
             />
           </label>
+          <button type="button" disabled={uploading} onClick={pasteImage}
+            className="size-20 rounded-xl bg-soft text-terracotta flex flex-col items-center justify-center gap-1 text-xs disabled:opacity-50">
+            <ClipboardPaste className="size-4" />剪贴板补图
+          </button>
+          {!images.length && searchTitle && (
+            <a href={"https://image.baidu.com/search/index?tn=baiduimage&word=" + encodeURIComponent(searchTitle)}
+              target="_blank" rel="noopener noreferrer"
+              className="size-20 rounded-xl text-terracotta hover:bg-soft flex flex-col items-center justify-center gap-1 text-xs">
+              <Search className="size-4" />搜图找封面
+            </a>
+          )}
+        </div>
+        <div ref={imageField} className="mt-2 flex gap-2">
+          <Input value={manualImageUrl} onChange={e => setManualImageUrl(e.target.value)}
+            placeholder="粘贴图片链接" aria-label="图片链接" inputMode="url" className="min-w-0" />
+          <Button type="button" variant="secondary" size="sm" className="shrink-0"
+            onClick={() => addImageByUrl(manualImageUrl)} disabled={!manualImageUrl.trim()}>
+            添加图片
+          </Button>
         </div>
       </div>
 
@@ -464,23 +514,6 @@ function WishForm({ initialData, onClose, onSaved }: WishFormProps) {
                   ))}
                 </Select>
               </div>
-            </div>
-            <div className="mt-2 flex gap-2">
-              <Input
-                value={manualImageUrl}
-                onChange={(e) => setManualImageUrl(e.target.value)}
-                placeholder="或者粘贴网络图片链接 (https://...)"
-                className="h-9 text-xs"
-              />
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={addImageByUrl}
-                disabled={!manualImageUrl.trim()}
-              >
-                添加图片
-              </Button>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>

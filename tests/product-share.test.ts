@@ -81,3 +81,28 @@ test("价格优先实付，保留区间，排除券、满减、口令、规格�
     assert.equal(isGarbageTitle(t), true);
   }
 });
+
+test("只清理有效标题末尾的店铺后缀，保留型号", () => {
+  for (const suffix of ["官方旗舰店", "旗舰店", "官方海外旗舰店", "官方自营店", "自营店", "专卖店", "专营店"]) {
+    assert.equal(cleanTitleCandidate("筋膜枪旗舰版 - " + suffix + " - 淘宝"), "筋膜枪旗舰版");
+  }
+  assert.equal(cleanTitleCandidate("官方旗舰店"), "官方旗舰店");
+  assert.equal(cleanTitleCandidate("京东自营店"), "京东自营店");
+});
+
+test("合并显式与无前缀规格，忽略链接和重复单位", () => {
+  assert.equal(extractSpecsFromText("麦片500g 500G 2kg 2磅 颜色：白色；https://e.tb.cn/30g"), "白色 · 500g · 2kg · 2磅");
+  assert.equal(extractSpecsFromText("饮品500ml 1.5L 30片 2盒 60粒 2罐 容量：500ml"), "500ml · 1.5L · 30片 · 2盒 · 60粒 · 2罐");
+  assert.equal(extractSpecsFromText("手机128GB"), null);
+});
+
+test("营养食品与居家运动器材沿用现有分类", () => {
+  for (const name of ["蛋白粉", "营养品", "代餐", "麦片", "饮品", "保健食品"]) assert.equal(suggestCategoryFromTitle(name), "美食咖啡");
+  for (const name of ["筋膜枪", "瑜伽垫", "哑铃"]) assert.equal(suggestCategoryFromTitle(name), "家居生活");
+});
+
+test("只剥离孤立的句末问号，保留查询参数中的脱敏问号", () => {
+  assert.equal(extractUrlFromText("你看这个怎么样 https://e.tb.cn/h.abc?"), "https://e.tb.cn/h.abc");
+  const masked = "https://item.taobao.com/item.htm?price=31?";
+  assert.equal(extractUrlFromText(masked), masked);
+});
