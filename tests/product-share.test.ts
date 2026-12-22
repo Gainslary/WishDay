@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   cleanTitleCandidate,
+  suggestKindFromContext, extractLocationFromShareText, normalizeCanonicalProductUrl,
   detectPlatform,
   extractPricesFromText,
   extractSpecsFromText,
@@ -105,4 +106,39 @@ test("只剥离孤立的句末问号，保留查询参数中的脱敏问号", ()
   assert.equal(extractUrlFromText("你看这个怎么样 https://e.tb.cn/h.abc?"), "https://e.tb.cn/h.abc");
   const masked = "https://item.taobao.com/item.htm?price=31?";
   assert.equal(extractUrlFromText(masked), masked);
+});
+
+test("内容平台识别、标题与地点清洗，按场景建议类型和分类", () => {
+  for (const [url, platform, kind] of [
+    ["b23.tv/abc", "B站", "DISH"], ["www.bilibili.com/video/av123", "B站", "DISH"],
+    ["bili2233.cn/test", "B站", "DISH"], ["www.xiachufang.com/recipe/23/", "下厨房", "DISH"],
+    ["dpurl.cn/demo", "大众点评", "PLACE"], ["m.dianping.com/shop/123", "大众点评", "PLACE"],
+    ["m.meituan.com/shop/23", "美团", "PLACE"], ["surl.amap.com/test", "高德地图", "PLACE"],
+    ["v.douyin.com/abc", "抖音", null], ["www.douyin.com/video/123", "抖音", null],
+    ["www.iesdouyin.com/share/video/123", "抖音", null], ["douyinmall.com/item", "抖音商城", "ITEM"],
+  ] as const) {
+    assert.equal(detectPlatform(url), platform);
+    assert.equal(suggestKindFromContext(platform, null), kind);
+  }
+  assert.equal(titleOf("小白发布了一篇小红书笔记，周末咖啡馆打卡。下次再来 http://xhslink.com/notes"), "周末咖啡馆打卡");
+  assert.equal(titleOf("复制打开抖音，看看【小满的作品】西红柿炒蛋做法 https://v.douyin.com/demo"), "西红柿炒蛋做法");
+  assert.equal(extractLocationFromShareText("【小店】地址：杭州市西湖区西溪路12号，人均：60元 https://dpurl.cn/demo"), "杭州市西湖区西溪路12号");
+  assert.equal(cleanTitleCandidate("家常豆腐_做法_下厨房"), "家常豆腐");
+  assert.equal(cleanTitleCandidate("家常豆腐_哔哩哔哩_bilibili"), "家常豆腐");
+  assert.equal(suggestKindFromContext("B站", "旅行探店"), "PLACE");
+  assert.equal(suggestKindFromContext("小红书", "周末咖啡馆"), "PLACE");
+  assert.equal(suggestKindFromContext("抖音", null, "食谱分享"), "DISH");
+  assert.equal(suggestCategoryFromTitle("咖啡馆", "PLACE"), "咖啡甜品");
+  assert.equal(suggestCategoryFromTitle("快手菜", "DISH"), "快手下饭");
+});
+
+test("内容直达地址必须来自指定域名和路径", () => {
+  for (const [path, expected] of [
+    ["m.bilibili.com/video/BV1xx411c7mD?p=1", "www.bilibili.com/video/BV1xx411c7mD"],
+    ["www.bilibili.com/video/av123/", "www.bilibili.com/video/av123"],
+    ["m.xiachufang.com/recipe/123?source=x", "www.xiachufang.com/recipe/123/"],
+    ["www.dianping.com/shop/Ab123", "m.dianping.com/shop/Ab123"],
+    ["m.dianping.com/shopinfo?id=Ab123", "m.dianping.com/shop/Ab123"],
+  ]) assert.equal(normalizeCanonicalProductUrl("https://" + path), "https://" + expected);
+  assert.equal(normalizeCanonicalProductUrl("https://bilibili.com.fake.com/video/av123"), null);
 });

@@ -15,7 +15,7 @@ const signal = new AbortController().signal;
 
 // 在 HTTP 客户端入口替换网络，测试不需要连接任何平台。
 function responses(t: TestContext, pages: { headers?: Record<string, string>; body?: Buffer }[]) {
-  type Options = { lookup: LookupFunction; rejectUnauthorized: boolean };
+  type Options = { headers: Record<string, string>; lookup: LookupFunction; rejectUnauthorized: boolean };
   const requests: (Options & { url: URL })[] = [];
   const get = (url: URL, options: Options, done: (r: Readable) => void) => {
     requests.push({ url, ...options });
@@ -97,13 +97,15 @@ test("Fake-IP 只接受显式启用的指定平台及图片域名的 HTTPS 解�
   await assert.rejects(resolve("https://v.douyin.com/"), /公网/);
   process.env.WISHDAY_FAKE_IP_PROXY = "true";
   for (const host of [
+    "api.bilibili.com", "b23.tv", "www.xiachufang.com", "dpurl.cn", "m.meituan.com",
+    "surl.amap.com", "i0.hdslb.com", "i2.chuimg.com",
     "v.douyin.com", "item.taobao.com", "mobile.yangkeduo.com", "3.cn", "xhslink.com",
     "p3-item.ecombdimg.com", "p26-item.ecombdimg.com", "img.alicdn.com",
     "img14.360buyimg.com", "img.pddpic.com", "sns-webpic.xhscdn.com",
   ]) assert.deepEqual(await resolve(`https://${host}:443/`), addresses);
   for (const url of [
     "http://v.douyin.com", "https://notdouyin.com", "https://ecombdimg.com.example",
-    "https://amazon.com", "https://apple.com",
+    "https://amazon.com", "https://apple.com", "https://hdslb.com.example", "https://fakechuimg.com",
   ]) await assert.rejects(resolve(url), /公网/);
   await assert.rejects(resolve("https://v.douyin.com", "https://other.example"), /公网/);
   for (const url of ["https://198.18.0.23", "https://198.19.255.1", "https://jd.com:8080"]) {
@@ -158,4 +160,19 @@ test("异常图片或已取消的解析不写入上传目录", async (t) => {
   assert.equal(await downloadRemoteImageToLocal(product.href), null);
   await assert.rejects(fetchPublicResource(product, "page", AbortSignal.abort()), { name: "AbortError" });
   assert.equal(requests.length, 2);
+});
+
+test("限定预览请求头，图片按域名补 Referer 且不跳过私网重定向检查", async t => {
+  const redirect = { headers: { location: "https://127.0.0.1/private" } };
+  const requests = responses(t, [redirect, redirect, redirect]);
+  await assert.rejects(fetchPublicResource(product, "page", signal, undefined,
+    { headers: { "User-Agent": "Mozilla/5.0", Host: "localhost", Cookie: "ignored" } }), /公网/);
+  assert.equal(requests[0].headers["User-Agent"], "Mozilla/5.0");
+  assert.equal(requests[0].headers.Host, undefined);
+  assert.equal(requests[0].headers.Cookie, undefined);
+  assert.equal(await downloadRemoteImageToLocal("https://i0.hdslb.com/a.jpg"), null);
+  assert.equal(await downloadRemoteImageToLocal("https://i2.chuimg.com/b.jpg"), null);
+  assert.equal(requests[1].headers.Referer, "https://www.bilibili.com/");
+  assert.equal(requests[2].headers.Referer, "https://www.xiachufang.com/");
+  assert.equal(requests.length, 3);
 });

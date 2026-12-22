@@ -2,13 +2,15 @@ import { NextResponse } from "next/server";
 import { getAuthContext } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { createWishSchema } from "@/lib/validators";
-import { getDesireWeight, safeJsonParseArray, type WishLink } from "@/lib/constants";
+import { WISH_KINDS, getDefaultCategoryForKind, getDesireWeight, safeJsonParseArray, safeJsonParseObject, type WishMeta, type WishLink } from "@/lib/constants";
 
 function serializeWish(w: {
   id: string;
   spaceId: string;
   ownerId: string;
   title: string;
+  kind: string;
+  meta: string;
   coverImage: string | null;
   images: string;
   priceMin: number | null;
@@ -33,6 +35,8 @@ function serializeWish(w: {
     ownerId: w.ownerId,
     owner: w.owner ?? null,
     title: w.title,
+    kind: w.kind,
+    meta: safeJsonParseObject<WishMeta>(w.meta, {}),
     coverImage: w.coverImage,
     images: safeJsonParseArray<string>(w.images),
     priceMin: w.priceMin,
@@ -98,34 +102,13 @@ export async function GET(request: Request) {
   if (needType && needType !== "ALL") {
     where.needType = needType;
   }
+  const kind = searchParams.get("kind");
+  if (WISH_KINDS.some(k => k.value === kind)) where.kind = kind;
   if (search) {
-    where.OR = [
-      ...(Array.isArray(where.OR) ? [] : []),
-      { title: { contains: search } },
-      { specs: { contains: search } },
-      { reason: { contains: search } },
-      { category: { contains: search } },
-    ];
-    // 当 scope === "all" 时同时要保留 visibility 约束，用 AND 组合更安全
-    if (scope === "all") {
-      delete where.OR;
-      where.AND = [
-        {
-          OR: [
-            { ownerId: ctx.user.id },
-            { ownerId: { not: ctx.user.id }, visibility: "PARTNER" },
-          ],
-        },
-        {
-          OR: [
-            { title: { contains: search } },
-            { specs: { contains: search } },
-            { reason: { contains: search } },
-            { category: { contains: search } },
-          ],
-        },
-      ];
-    }
+    // 与可见范围取交集，保留 scope=all 的 OR 条件。
+    where.AND = [{ OR: ["title", "specs", "reason", "category", "meta"].map(
+      field => ({ [field]: { contains: search } })
+    ) }];
   }
 
   // 注意：绝不在这里 select 或 include secretPlans，防止任何送礼状态泄露给心愿拥有者
@@ -220,12 +203,14 @@ export async function POST(request: Request) {
         spaceId: ctx.space.id,
         ownerId: ctx.user.id,
         title: d.title,
+        kind: d.kind,
+        meta: JSON.stringify(d.meta ?? {}),
         coverImage,
         images: JSON.stringify(images),
         priceMin: d.priceMin ?? null,
         priceMax: d.priceMax ?? null,
         links: JSON.stringify(d.links),
-        category: d.category,
+        category: body.category === undefined ? getDefaultCategoryForKind(d.kind) : d.category,
         desireLevel: d.desireLevel,
         needType: d.needType,
         status: d.status,

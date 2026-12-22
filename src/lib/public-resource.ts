@@ -33,8 +33,8 @@ export function isPublicHttpUrl(url: URL): boolean {
     !/\.(localhost|local|internal|lan|home\.arpa)$/i.test(host);
 }
 
-const proxyPlatforms = new Set(["淘宝", "拼多多", "京东", "抖音商城", "小红书"]);
-const proxyCdn = /(?:^|\.)(?:alicdn\.com|360buyimg\.com|pddpic\.com|ecombdimg\.com|xhscdn\.com)$/;
+const proxyPlatforms = new Set(["淘宝", "拼多多", "京东", "抖音商城", "小红书", "B站", "下厨房", "大众点评", "美团", "高德地图", "抖音"]);
+const proxyCdn = /(?:^|\.)(?:alicdn\.com|360buyimg\.com|pddpic\.com|ecombdimg\.com|xhscdn\.com|hdslb\.com|chuimg\.com)$/;
 
 // 让连接直接使用校验过的 DNS 结果。代理例外只作用于当次 HTTPS 请求，
 // 不放宽原始链接、下一跳域名或 IP 字面量的校验。
@@ -91,7 +91,8 @@ export async function fetchPublicResource(
   url: URL,
   kind: ResourceKind,
   signal: AbortSignal,
-  onRedirect?: (target: URL) => boolean
+  onRedirect?: (target: URL) => boolean,
+  options?: { headers?: Record<string, string> }
 ) {
   const deadline = AbortSignal.any([signal, AbortSignal.timeout(kind === "page" ? 7000 : 5000)]);
   let current = new URL(url);
@@ -109,7 +110,8 @@ export async function fetchPublicResource(
         lookup: lookupPublic(current),
         rejectUnauthorized: true,
         headers: {
-          "User-Agent": "Wishday/1.0 (Product link preview)",
+          "User-Agent": options?.headers?.["User-Agent"] ?? "Wishday/1.0 (Product link preview)",
+          ...(options?.headers?.Referer && { Referer: options.headers.Referer }),
           "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
           "Accept-Encoding": "gzip, deflate, br",
           Accept: acceptedTypes[kind].join(", "),

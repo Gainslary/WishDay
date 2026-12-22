@@ -18,6 +18,10 @@ import {
   getDesireLabel,
   getNeedTypeLabel,
   getWishStatusLabel,
+  getWishKindLabel,
+  WISH_KINDS,
+  type WishKind,
+  type WishMeta,
   type WishLink,
 } from "@/lib/constants";
 import { Badge, Button } from "./ui";
@@ -27,6 +31,8 @@ import { cn } from "@/lib/utils";
 export interface WishDTO {
   id: string;
   spaceId: string;
+  kind: WishKind;
+  meta: WishMeta;
   ownerId: string;
   owner?: { id: string; nickname: string; avatarUrl: string | null } | null;
   title: string;
@@ -61,6 +67,32 @@ export function desireTone(level: string): "neutral" | "sage" | "amber" | "terra
   }
 }
 
+export function WishKindFilter({ value, onChange }: { value: string; onChange: (kind: string) => void }) {
+  return (
+    <div className="flex flex-wrap gap-1.5" role="group" aria-label="心愿类型">
+      {[{ value: "ALL", label: "全部" }, ...WISH_KINDS].map(k => (
+        <button key={k.value} type="button" aria-pressed={value === k.value} onClick={() => onChange(k.value)}
+          className={"cursor-pointer rounded-full border px-3 py-1.5 text-xs " + (value === k.value
+            ? "border-terracotta bg-terracotta-soft text-terracotta" : "border-line text-ink-secondary hover:bg-soft")}>
+          {k.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function wishSummary(wish: WishDTO) {
+  const price = formatPriceRange(wish.priceMin, wish.priceMax);
+  if (wish.kind === "PLACE") {
+    return wish.meta.location || (wish.priceMin != null || wish.priceMax != null ? "人均 " + price : wish.meta.sceneTag || wish.category);
+  }
+  if (wish.kind !== "DISH") return price;
+  const { ingredients, tutorial } = wish.meta;
+  const types = [tutorial?.videoLinks?.length && "视频", tutorial?.images?.length && tutorial?.text
+    ? "图文" : tutorial?.images?.length ? "图片" : tutorial?.text && "文字"].filter(Boolean);
+  return [ingredients?.length && ingredients.length + " 种食材", types.length && types.join("·") + "教程"].filter(Boolean).join(" / ") || wish.category;
+}
+
 export function WishCard({
   wish,
   mode,
@@ -78,7 +110,10 @@ export function WishCard({
 }) {
   const { showToast } = useToast();
   const cover = wish.coverImage || wish.images[0] || null;
-  const priceText = formatPriceRange(wish.priceMin, wish.priceMax);
+  const priceText = wishSummary(wish);
+  const item = wish.kind === "ITEM";
+  const label = item ? getNeedTypeLabel(wish.needType) : getWishKindLabel(wish.kind);
+  const firstLink = wish.links[0] ?? wish.meta.tutorial?.videoLinks?.[0];
 
   if (view === "list") {
     return (
@@ -92,7 +127,7 @@ export function WishCard({
               className="w-full h-full object-cover motion-safe:group-hover:scale-105 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
             />
           ) : (
-            <WishCoverArt category={wish.category} />
+            <WishCoverArt kind={wish.kind} category={wish.category} />
           )}
         </div>
 
@@ -107,7 +142,7 @@ export function WishCard({
                 {wish.title}
               </button>
             </h3>
-            <span className="text-sm font-medium text-ink tabular-nums shrink-0">
+            <span className="text-sm font-medium text-ink tabular-nums truncate sm:max-w-[50%]">
               {priceText}
             </span>
           </div>
@@ -116,7 +151,7 @@ export function WishCard({
               {getDesireLabel(wish.desireLevel)}
             </Badge>
             <Badge tone="neutral">{wish.category}</Badge>
-            <Badge tone="neutral">{getNeedTypeLabel(wish.needType)}</Badge>
+            <Badge tone="neutral">{label}</Badge>
             {wish.status === "FULFILLED" && (
               <Badge tone="sage">
                 <Check className="w-3 h-3" />
@@ -143,11 +178,11 @@ export function WishCard({
             )}
           </div>
           {wish.specs && (
-            <p className="text-xs text-ink-secondary truncate">规格：{wish.specs}</p>
+            <p className="text-xs text-ink-secondary truncate">{item && "规格："}{wish.specs}</p>
           )}
         </div>
 
-        {mode === "partner" && onQuickSecret && !wish.mySecretPlan && (
+        {item && mode === "partner" && onQuickSecret && !wish.mySecretPlan && (
           <Button
             type="button"
             variant="secret"
@@ -174,10 +209,11 @@ export function WishCard({
             className="size-full object-cover motion-safe:group-hover:scale-[1.025] transition-transform duration-300"
           />
         ) : (
-          <WishCoverArt category={wish.category} />
+          <WishCoverArt kind={wish.kind} category={wish.category} />
         )}
 
         <div className="absolute inset-x-2 top-2 flex flex-wrap gap-1">
+          {!item && <Badge className="bg-surface/95 text-[11px]">{label}</Badge>}
           {mode === "mine" && wish.visibility === "PRIVATE" && (
             <Badge className="bg-surface/95 text-[11px]">
               <EyeOff className="size-3" />
@@ -202,20 +238,20 @@ export function WishCard({
         </button>
       </h3>
       <div className="flex flex-wrap items-center justify-between gap-x-1 gap-y-1 mt-1.5 text-xs sm:text-[13px]">
-        {compact && wish.links.length > 0 ? (
+        {compact && item && firstLink ? (
           <a
-            {...productAnchorProps(wish.links[0], showToast)}
+            {...productAnchorProps(firstLink, showToast)}
             target="_blank"
             rel="noopener noreferrer"
-            aria-label={`在${wish.links[0].platform}查看${wish.title}，${priceText}`}
-            title={wish.links[0].platform}
+            aria-label={`在${firstLink.platform}查看${wish.title}，${priceText}`}
+            title={firstLink.platform}
             className="relative inline-flex items-center gap-1 tabular-nums font-medium hover:text-terracotta"
           >
             {priceText}
             <ExternalLink className="size-3 text-ink-tertiary" />
           </a>
         ) : (
-          <span className="font-medium tabular-nums">{priceText}</span>
+          <span className="font-medium tabular-nums truncate">{priceText}</span>
         )}
         <span className="flex items-center gap-1 text-ink-secondary">
           <Heart
@@ -234,8 +270,8 @@ export function WishCard({
         <>
           {wish.specs && <p className="mt-2 text-xs text-ink-secondary truncate">{wish.specs}</p>}
           <div className="mt-auto pt-2 flex flex-wrap items-center justify-between gap-1.5 text-xs text-ink-tertiary">
-            <span>{wish.category} · {getNeedTypeLabel(wish.needType)}</span>
-            {mode === "partner" && onQuickSecret ? (
+            <span>{wish.category} · {label}</span>
+            {item && mode === "partner" && onQuickSecret ? (
               wish.mySecretPlan ? (
                 <span className="text-secret font-medium flex items-center gap-1">
                   <Lock className="size-3" />
@@ -252,14 +288,14 @@ export function WishCard({
                 </button>
               )
             ) : (
-              wish.links.length > 0 && (
+              firstLink && (
                 <a
-                  {...productAnchorProps(wish.links[0], showToast)}
+                  {...productAnchorProps(firstLink, showToast)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="relative inline-flex items-center gap-1 text-ink-secondary hover:text-terracotta transition-colors"
                 >
-                  {wish.links[0].platform}
+                  {firstLink.platform}
                   <ExternalLink className="size-3" />
                 </a>
               )

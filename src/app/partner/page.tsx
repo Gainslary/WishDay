@@ -23,9 +23,9 @@ import {
   UserAvatar,
 } from "@/components/ui";
 import { GiftBoxIllustration } from "@/components/illustrations";
-import { WishCard, type WishDTO } from "@/components/wish-card";
+import { WishCard, WishKindFilter, type WishDTO } from "@/components/wish-card";
 import { WishDetailModal } from "@/components/wish-detail-modal";
-import { WISH_CATEGORIES } from "@/lib/constants";
+import { getFilterCategories } from "@/lib/constants";
 
 export default function PartnerWishesPage() {
   const { partner, space } = useAuth();
@@ -35,6 +35,7 @@ export default function PartnerWishesPage() {
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState<"grid" | "list">("grid");
   const [search, setSearch] = useState("");
+  const [kind, setKind] = useState("ALL");
   const [category, setCategory] = useState("ALL");
   const [status, setStatus] = useState("WISHING");
   const [sort, setSort] = useState("priority");
@@ -52,6 +53,7 @@ export default function PartnerWishesPage() {
         scope: "partner",
         status,
         category,
+        kind,
         sort,
       });
       if (search.trim()) qs.set("search", search.trim());
@@ -63,7 +65,7 @@ export default function PartnerWishesPage() {
     } finally {
       setLoading(false);
     }
-  }, [partner, status, category, sort, search]);
+  }, [partner, status, kind, category, sort, search]);
 
   useEffect(() => {
     const timer = setTimeout(fetchPartnerWishes, 180);
@@ -207,19 +209,20 @@ export default function PartnerWishesPage() {
                 </div>
               </div>
 
+              <WishKindFilter value={kind} onChange={value => { setKind(value); setCategory("ALL"); }} />
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 <div className="relative col-span-2 sm:col-span-1">
                   <Search className="w-4 h-4 text-ink-tertiary absolute left-3.5 top-3" />
                   <Input
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    placeholder="搜索 TA 想要的东西..."
+                    placeholder="搜索名称、地点、食材或备注"
                     className="pl-10"
                   />
                 </div>
                 <Select value={category} onChange={(e) => setCategory(e.target.value)}>
                   <option value="ALL">全部分类</option>
-                  {WISH_CATEGORIES.map((c) => (
+                  {getFilterCategories(kind).map((c) => (
                     <option key={c} value={c}>
                       {c}
                     </option>

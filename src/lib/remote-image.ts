@@ -27,10 +27,15 @@ function matchesImageType(body: Buffer, ext: string) {
 
 export async function downloadRemoteImageToLocal(
   imageUrl: string,
-  signal: AbortSignal = AbortSignal.timeout(5000)
+  signal: AbortSignal = AbortSignal.timeout(5000),
+  referer?: string
 ): Promise<DownloadedRemoteImage | null> {
   try {
-    const { body, contentType } = await fetchPublicResource(new URL(imageUrl), "image", signal);
+    const url = new URL(imageUrl);
+    const source = /(^|\.)hdslb\.com$/.test(url.hostname) ? "https://www.bilibili.com/"
+      : /(^|\.)chuimg\.com$/.test(url.hostname) ? "https://www.xiachufang.com/" : referer;
+    const { body, contentType } = await fetchPublicResource(url, "image", signal, undefined,
+      source ? { headers: { Referer: source } } : undefined);
     const mimeType = contentType.split(";")[0].trim().toLowerCase();
     const ext = getSafeExtForMime(mimeType);
     if (!ext || body.length <= 200 || !matchesImageType(body, ext)) return null;

@@ -1,6 +1,9 @@
 import { getProductHints, readLinkHints, type ProductHints } from "./product-hints";
 import { parseProductPage } from "./product-page";
-import { describeBlockReason, type ProductBlockReason, extractSpecsFromText, normalizeCanonicalProductUrl, platformFromHostname, suggestCategoryFromTitle } from "./product-share";
+import {
+  describeBlockReason, extractSpecsFromText, isVideoLink, normalizeCanonicalProductUrl,
+  platformFromHostname, suggestCategoryFromTitle, suggestKindFromContext, type ProductBlockReason,
+} from "./product-share";
 import { fetchPublicResource, isPublicHttpUrl } from "./public-resource";
 
 export {
@@ -33,13 +36,26 @@ function decodePage(body: Buffer, contentType: string) {
 
 export function describeProduct(result: ProductHints & Pick<ParsedLinkResult, "coverImage" | "blockReason">) {
   const extractedFields: string[] = [];
-  if (result.title) extractedFields.push("物品名称");
+  const content = result.suggestedKind === "DISH" || result.suggestedKind === "PLACE" ||
+    result.isVideoSource || (result.platform === "小红书" && !result.url?.includes("goods-detail"));
+  if (result.title) extractedFields.push(content ? "名称" : "物品名称");
+  if (result.ingredients.length) extractedFields.push("食材清单");
+  if (result.tutorialText) extractedFields.push("做法步骤");
+  if (result.location) extractedFields.push("地点");
+  if (result.isVideoSource) extractedFields.push(result.suggestedKind === "DISH" ? "视频教程" : "视频");
   if (result.price != null) extractedFields.push("参考价格");
   if (result.specs) extractedFields.push("规格");
   if (result.suggestedCategory) extractedFields.push("分类");
   if (result.coverImage) extractedFields.push("封面图");
-  if (result.url) extractedFields.push("购买链接");
+  if (result.url) extractedFields.push(content ? "链接" : "购买链接");
   const blockReason = result.blockReason ?? (result.url && !result.coverImage ? "NO_IMAGE" : null);
+  if (content) {
+    const reason = blockReason ? describeBlockReason(blockReason, result.platform)
+      .replace("商品主图", "封面图").replace("商品页", "页面").replace("商品已下架", "内容已移除") : "";
+    const notice = [extractedFields.length ? "已识别" + extractedFields.join("、") : "未读取到内容",
+      reason, !result.title ? "可先保存链接" : "请核对后保存"].filter(Boolean).join("，") + "。";
+    return { extractedFields, notice, blockReason };
+  }
   const notice = blockReason
     ? "已识别" + extractedFields.join("、") + "；" + describeBlockReason(blockReason, result.platform) + "。" +
       (!result.title ? "可先保存链接。" : "") +
@@ -51,6 +67,34 @@ export function describeProduct(result: ProductHints & Pick<ParsedLinkResult, "c
     ? "未读到商品名，可直接保存链接，或换成带商品名的完整分享文案。"
     : "请粘贴完整的商品分享文案或填写名称。";
   return { extractedFields, notice, blockReason };
+}
+
+function descriptionIngredients(description: string) {
+  const lines = description.split(/\r?\n/).map(line => line.trim());
+  const heading = /^(?:准备|所需)?[【\[]?(?:食材|配料|材料|原料|用料)(?:清单|准备)?[】\]]?(?=[:：\s]|$)\s*[:：]?\s*/;
+  const start = lines.findIndex(line => heading.test(line));
+  const result: string[] = [];
+  if (start >= 0) {
+    for (const raw of lines.slice(start)) {
+      const line = raw.replace(heading, "");
+      if (!line && !result.length) continue;
+      if (!line || /^[【\[]?(?:步骤|做法|制作|教程|小贴士|注意|调味方法|\d+[.、])/.test(line)) break;
+      result.push(...line.split(/[、，,；;]/));
+    }
+  } else {
+    for (const line of lines) {
+      if (/^[^\d]{1,30}(?:\d+(?:\.\d+)?\s*(?:克|g|ml|勺|个|毫升)|适量)$/i.test(line)) result.push(line);
+      else if (result.length >= 2) break;
+      else result.length = 0;
+    }
+    if (result.length < 2) return [];
+  }
+  return result.map(s => s.trim()).filter(s => s && s.length <= 120).slice(0, 60);
+}
+
+function biliVideo(url: URL) {
+  if (platformFromHostname(url.hostname) !== "B站") return null;
+  return normalizeCanonicalProductUrl(url.href)?.split("/").pop();
 }
 
 export async function parseProductShareInput(
@@ -85,11 +129,43 @@ export async function parseProductShareInput(
     return images.length > 0;
   }
 
+  const attempted = new Set<string>();
+  async function loadVideo(id: string) {
+    attempted.add(id);
+    const api = new URL("https://api.bilibili.com/x/web-interface/view");
+    if (id.startsWith("av")) api.searchParams.set("aid", id.slice(2));
+    else api.searchParams.set("bvid", id);
+    try {
+      const signal = AbortSignal.any([abort, AbortSignal.timeout(2700)]);
+      const response = await load(api, "page", signal, undefined, { headers: {
+        "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        Referer: "https://www.bilibili.com/",
+      } });
+      const { code, data } = JSON.parse(response.body.toString("utf8"));
+      if (code !== 0 || typeof data?.title !== "string" || !data.title.trim()) return false;
+      result.title = data.title.trim().slice(0, 120);
+      if (typeof data.pic === "string") addImages([data.pic.replace(/^(?:http:)?\/\//, "https://")]);
+      if (typeof data.owner?.name === "string") result.author = data.owner.name.trim().slice(0, 80);
+      if (Number.isInteger(data.duration) && data.duration >= 0 && data.duration <= 86400) result.durationSec = data.duration;
+      const desc = typeof data.desc === "string" ? data.desc.trim().replace(/\r\n?/g, "\n").slice(0, 2000) : "";
+      result.description = result.tutorialText = desc || null;
+      result.ingredients = descriptionIngredients(desc);
+      result.fetchedLive = true;
+      result.blockReason = null;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   // 下一跳可能直接超时，先保存已校验地址上的分享信息。
   function rememberLink(url: URL) {
     result.finalUrl = url.href;
     const platform = platformFromHostname(url.hostname);
-    if (platform !== "其他") result.platform = platform;
+    if (platform !== "其他") {
+      const shop = url.searchParams.has("goods_detail") || hints.platform === "抖音商城";
+      result.platform = platform === "抖音" && shop && !url.pathname.includes("/video/") ? "抖音商城" : platform;
+    }
     const query = readLinkHints(url);
     if (query.title) result.title = query.title;
     if (hints.price == null && query.price != null) {
@@ -104,17 +180,36 @@ export async function parseProductShareInput(
 
   // HTTP 跳转由加载器逐跳校验。这里只跟随页面中明确给出的商品跳转，不执行脚本。
   while (current && seen.size < 3 && !seen.has(current.href) && !abort.aborted) {
+    const id = biliVideo(current);
+    if (id && !attempted.has(id) && await loadVideo(id)) break;
     seen.add(current.href);
     try {
       const { url, body, contentType } = await load(current, "page", abort, next => {
         const { query, hasImage } = rememberLink(next);
+        const video = biliVideo(next);
+        if (video && !attempted.has(video)) return true;
         return Boolean(query.title && query.price && hasImage && result.platform === "抖音商城");
       });
       seen.add(url.href);
       const { query, hasImage } = rememberLink(url);
+      const redirected = biliVideo(url);
+      if (redirected && !attempted.has(redirected)) {
+        if (await loadVideo(redirected)) break;
+        if (!body.length && url.href !== current.href) {
+          seen.delete(url.href);
+          current = url;
+          continue;
+        }
+      }
       const html = !contentType || /html/i.test(contentType) ? decodePage(body, contentType) : "";
       const page = parseProductPage(html, url, result.platform);
       result.blockReason = page.blockReason;
+      if (page.isRecipe) result.suggestedKind = "DISH";
+      result.ingredients = page.ingredients ?? result.ingredients;
+      result.tutorialText = page.tutorialText ?? result.tutorialText;
+      result.author = page.author ?? result.author;
+      result.location = page.location ?? result.location;
+      if (page.isVideo) result.isVideoSource = true;
       if (page.title && !(hasImage && query.title) && (!page.redirectUrl || !result.title)) {
         result.title = page.title;
       }
@@ -141,7 +236,11 @@ export async function parseProductShareInput(
 
   result.coverImage = result.images[0] ?? null;
   result.specs = (result.specs || extractSpecsFromText(result.title ?? ""))?.slice(0, 240) || null;
-  result.suggestedCategory = suggestCategoryFromTitle(result.title) ?? hints.suggestedCategory;
+  result.suggestedKind = suggestKindFromContext(result.platform, result.title, rawInput) ?? result.suggestedKind;
+  result.isVideoSource = result.platform !== "抖音商城" &&
+    (result.isVideoSource || isVideoLink(result.platform, rawInput + " " + result.finalUrl));
+  if (result.suggestedKind === "DISH") result.specs = null;
+  result.suggestedCategory = suggestCategoryFromTitle(result.title, result.suggestedKind) ?? hints.suggestedCategory;
   Object.assign(result, describeProduct(result));
   result.canonicalUrl = normalizeCanonicalProductUrl(result.finalUrl, result.platform)
     ?? normalizeCanonicalProductUrl(result.url, result.platform);

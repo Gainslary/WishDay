@@ -139,3 +139,66 @@ test("图片参数必须使用有效 HTTP(S) 地址，缺图时提示补图", as
   assert.equal(missing.blockReason, "NO_IMAGE");
   assert.match(missing.notice, /未能获取商品主图/);
 });
+
+test("B站短链在跳转后调用视频接口，读取简介、用料和 UP 主", async () => {
+  const target = new URL("https://www.bilibili.com/video/BV1xx411c7mD/?p=1");
+  const calls: string[] = [];
+  const result = await parseProductShareInput("https://b23.tv/test", undefined, async (url, _, signal, redirect, options) => {
+    calls.push(url.href);
+    if (url.hostname === "b23.tv") {
+      assert.equal(redirect?.(target), true);
+      return { url: target, contentType: "", body: Buffer.alloc(0) };
+    }
+    assert.equal(options?.headers?.Referer, "https://www.bilibili.com/");
+    assert.match(options?.headers?.["User-Agent"] ?? "", /Mozilla/);
+    return { url, contentType: "application/json", body: Buffer.from(JSON.stringify({
+      code: 0, data: { title: "蛋炒饭", owner: { name: "小厨" }, duration: 90, pic: "//i.hdslb.com/demo.jpg",
+        desc: "食材：\n鸡蛋2个\n米饭一碗\n做法：翻炒" },
+    })) };
+  });
+  assert.deepEqual(calls, ["https://b23.tv/test", "https://api.bilibili.com/x/web-interface/view?bvid=BV1xx411c7mD"]);
+  assert.equal(result.title, "蛋炒饭");
+  assert.equal(result.coverImage, "https://i.hdslb.com/demo.jpg");
+  assert.equal(result.author, "小厨");
+  assert.equal(result.durationSec, 90);
+  assert.deepEqual(result.ingredients, ["鸡蛋2个", "米饭一碗"]);
+  assert.match(result.tutorialText!, /翻炒/);
+  assert.equal(result.suggestedKind, "DISH");
+  assert.equal(result.isVideoSource, true);
+  assert.doesNotMatch(result.notice, /价格/);
+});
+
+test("B站 av 接口风控后用网页或文案降级", async () => {
+  for (const page of ["", "<title>番茄炒蛋_哔哩哔哩_bilibili</title>"]) {
+    const calls: string[] = [];
+    const result = await parseProductShareInput("【番茄炒蛋教程】 https://www.bilibili.com/video/av42", undefined, async url => {
+      calls.push(url.href);
+      if (url.hostname === "api.bilibili.com") return { url, contentType: "application/json", body: Buffer.from('{"code":-412}') };
+      if (!page) throw new Error("offline");
+      return { url, contentType: "text/html", body: Buffer.from(page) };
+    });
+    assert.deepEqual(calls, ["https://api.bilibili.com/x/web-interface/view?aid=42", "https://www.bilibili.com/video/av42"]);
+    assert.equal(result.title, page ? "番茄炒蛋" : "番茄炒蛋教程");
+    assert.equal(result.isVideoSource, true);
+  }
+});
+
+test("下厨房食谱和普通 Recipe 站点，地点分享与图文笔记", async () => {
+  for (const url of ["https://www.xiachufang.com/recipe/42", "https://recipes.example.org/soup"]) {
+    const recipe = await parseProductShareInput(url, undefined, async url => ({
+      url, contentType: "text/html", body: Buffer.from('<script type="application/ld+json">{"@type":"Recipe","name":"蛋花汤","recipeIngredient":["鸡蛋"],"recipeInstructions":["煮开"]}</script>'),
+    }));
+    assert.equal(recipe.suggestedKind, "DISH");
+    assert.deepEqual(recipe.ingredients, ["鸡蛋"]);
+    assert.equal(recipe.tutorialText, "1. 煮开");
+    assert.equal(recipe.isVideoSource, false);
+  }
+  const offline = async () => { throw new Error("offline"); };
+  for (const url of ["https://dpurl.cn/x", "https://surl.amap.com/demo"]) {
+    const place = await parseProductShareInput("【山间咖啡】 地址：湖滨路8号 " + url, undefined, offline);
+    assert.equal(place.title, "山间咖啡");
+    assert.equal(place.location, "湖滨路8号");
+    assert.equal(place.suggestedKind, "PLACE");
+  }
+  assert.equal((await parseProductShareInput("小白发布了一篇小红书笔记，炒饭做法 https://xhslink.com/xyz", undefined, offline)).isVideoSource, false);
+});

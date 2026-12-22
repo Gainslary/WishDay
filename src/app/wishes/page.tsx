@@ -11,10 +11,10 @@ import {
   SkeletonCard,
 } from "@/components/ui";
 import { GiftBoxIllustration } from "@/components/illustrations";
-import { WishCard, type WishDTO } from "@/components/wish-card";
+import { WishCard, WishKindFilter, type WishDTO } from "@/components/wish-card";
 import { WishDetailModal } from "@/components/wish-detail-modal";
 import { WishFormModal } from "@/components/wish-form-modal";
-import { NEED_TYPES, WISH_CATEGORIES, WISH_STATUSES } from "@/lib/constants";
+import { NEED_TYPES, getFilterCategories, WISH_STATUSES } from "@/lib/constants";
 
 export default function MyWishesPage() {
   const [wishes, setWishes] = useState<WishDTO[]>([]);
@@ -23,6 +23,7 @@ export default function MyWishesPage() {
 
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("WISHING");
+  const [kind, setKind] = useState("ALL");
   const [category, setCategory] = useState("ALL");
   const [needType, setNeedType] = useState("ALL");
   const [maxPrice, setMaxPrice] = useState("");
@@ -40,6 +41,7 @@ export default function MyWishesPage() {
         scope: "mine",
         status,
         category,
+        kind,
         needType,
         sort,
       });
@@ -53,7 +55,7 @@ export default function MyWishesPage() {
     } finally {
       setLoading(false);
     }
-  }, [status, category, needType, sort, search, maxPrice]);
+  }, [status, kind, category, needType, sort, search, maxPrice]);
 
   useEffect(() => {
     const timer = setTimeout(fetchWishes, 180);
@@ -101,6 +103,7 @@ export default function MyWishesPage() {
 
         {/* 状态标签 + 视图切换 + 搜索筛选 */}
         <div className="space-y-4">
+          <WishKindFilter value={kind} onChange={value => { setKind(value); setCategory("ALL"); }} />
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-1.5">
               {[
@@ -132,7 +135,7 @@ export default function MyWishesPage() {
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   aria-label="搜索心愿"
-                  placeholder="搜索名称、规格或备注"
+                  placeholder="搜索名称、地点、食材或备注"
                   className="pl-10"
                 />
               </div>
@@ -152,7 +155,7 @@ export default function MyWishesPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <Select value={category} onChange={(e) => setCategory(e.target.value)}>
                 <option value="ALL">全部分类</option>
-                {WISH_CATEGORIES.map((c) => (
+                {getFilterCategories(kind).map((c) => (
                   <option key={c} value={c}>
                     {c}
                   </option>

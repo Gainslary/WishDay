@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getAuthContext } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { updateWishSchema } from "@/lib/validators";
-import { safeJsonParseArray, type WishLink } from "@/lib/constants";
+import { safeJsonParseArray, safeJsonParseObject, type WishMeta, type WishLink } from "@/lib/constants";
 
 export async function GET(
   _request: Request,
@@ -45,6 +45,7 @@ export async function GET(
   return NextResponse.json({
     wish: {
       ...wish,
+      meta: safeJsonParseObject<WishMeta>(wish.meta, {}),
       images: safeJsonParseArray<string>(wish.images),
       links: safeJsonParseArray<WishLink>(wish.links),
       mySecretPlan,
@@ -95,6 +96,8 @@ export async function PATCH(
     const updated = await prisma.wish.update({
       where: { id: existing.id },
       data: {
+        ...(d.kind !== undefined && { kind: d.kind }),
+        ...(d.meta !== undefined && { meta: JSON.stringify(d.meta) }),
         ...(d.title !== undefined && { title: d.title }),
         ...(nextCover !== undefined && { coverImage: nextCover }),
         ...(nextImages !== undefined && { images: JSON.stringify(nextImages) }),
@@ -121,6 +124,7 @@ export async function PATCH(
     return NextResponse.json({
       wish: {
         ...updated,
+        meta: safeJsonParseObject<WishMeta>(updated.meta, {}),
         images: safeJsonParseArray<string>(updated.images),
         links: safeJsonParseArray<WishLink>(updated.links),
       },

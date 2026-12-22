@@ -131,3 +131,27 @@ test("淘宝网关脚本、验证和失效页不采集站点信息", () => {
     assert.deepEqual(page.images, []);
   }
 });
+
+test("Recipe 支持图谱引用、分组步骤、字符串和 HowToStep", () => {
+  const ld = { "@graph": [
+    { "@type": "Person", "@id": "#chef", name: "阿圆" },
+    { "@type": ["Recipe"], name: "南瓜汤", image: { url: "/cover.jpg" }, author: { "@id": "#chef" },
+      recipeIngredient: ["南瓜 200g", "牛奶 100ml"],
+      recipeInstructions: [{ "@type": "HowToSection", itemListElement: [
+        { "@type": "HowToStep", text: "蒸熟南瓜" }, "加牛奶打匀",
+      ] }, "盛出"] },
+  ] };
+  const result = parseProductPage('<script type="application/ld+json">' + JSON.stringify(ld) + '</script>', new URL("https://recipe.example.com/r"), "其他");
+  assert.equal(result.title, "南瓜汤");
+  assert.equal(result.author, "阿圆");
+  assert.deepEqual(result.images, ["https://recipe.example.com/cover.jpg"]);
+  assert.deepEqual(result.ingredients, ["南瓜 200g", "牛奶 100ml"]);
+  assert.equal(result.tutorialText, "1. 蒸熟南瓜\n2. 加牛奶打匀\n3. 盛出");
+});
+
+test("下厨房无 JSON-LD 时用页面菜名、用料表与步骤", () => {
+  const result = parseProductPage('<h1 class="page-title">清蒸鱼</h1><table class="ings"><tr><td class="name"><a>鲈鱼</a></td><td class="amount">1条</td></tr></table><li><p class="text">蒸八分钟</p></li>', new URL("https://www.xiachufang.com/recipe/123/"), "下厨房");
+  assert.equal(result.title, "清蒸鱼");
+  assert.deepEqual(result.ingredients, ["鲈鱼 1条"]);
+  assert.equal(result.tutorialText, "1. 蒸八分钟");
+});

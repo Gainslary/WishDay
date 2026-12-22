@@ -10,6 +10,61 @@ export const WISH_CATEGORIES = [
   "其他",
 ] as const;
 
+export const WISH_KINDS = [
+  { value: "ITEM", label: "买好物", shortLabel: "好物" },
+  { value: "PLACE", label: "探店玩乐", shortLabel: "探店" },
+  { value: "DISH", label: "想吃的菜", shortLabel: "做菜" },
+] as const;
+export type WishKind = typeof WISH_KINDS[number]["value"];
+export const PLACE_CATEGORIES = ["宝藏餐厅", "咖啡甜品", "逛展演出", "户外露营", "桌游密室", "电影运动", "周末短途", "其他"] as const;
+export const DISH_CATEGORIES = ["家常硬菜", "快手下饭", "汤煲炖菜", "面食主食", "甜品烘焙", "减脂轻食", "火锅烤肉", "饮品特调", "其他"] as const;
+
+export function getCategoriesForKind(kind: string) {
+  return kind === "PLACE" ? PLACE_CATEGORIES : kind === "DISH" ? DISH_CATEGORIES : WISH_CATEGORIES;
+}
+
+export function getFilterCategories(kind: string): readonly string[] {
+  return kind === "ALL" ? [...new Set([...WISH_CATEGORIES, ...PLACE_CATEGORIES, ...DISH_CATEGORIES])] : getCategoriesForKind(kind);
+}
+
+export function getDefaultCategoryForKind(kind: string) {
+  return getCategoriesForKind(kind)[0];
+}
+
+export function getWishKindLabel(kind: string) {
+  return WISH_KINDS.find(k => k.value === kind)?.label ?? WISH_KINDS[0].label;
+}
+
+export function getGiverTypesForKind(kind: string) {
+  const labels = kind === "DISH" ? ["TA 亲手做的", "自己下厨", "一起下厨"]
+    : kind === "PLACE" ? ["TA 安排打卡", "自己打卡", "一起打卡"] : [];
+  return GIVER_TYPES.map(({ value, label }, i) => ({ value, label: labels[i] ?? label }));
+}
+
+export interface WishRecipeTutorial {
+  text?: string;
+  images?: string[];
+  videoLinks?: WishLink[];
+}
+
+export interface WishMeta {
+  location?: string;
+  sceneTag?: string;
+  ingredients?: string[];
+  tutorial?: WishRecipeTutorial;
+  author?: string;
+  durationSec?: number;
+}
+
+export function safeJsonParseObject<T>(raw: string | null | undefined, fallback: T): T {
+  try {
+    const parsed = raw && JSON.parse(raw);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export const SHARED_CATEGORIES = [
   "居家日用",
   "家电焕新",
@@ -74,7 +129,7 @@ export const GIVER_TYPES = [
   { value: "TOGETHER", label: "共同达成" },
 ] as const;
 
-export const PLATFORMS = ["淘宝", "京东", "拼多多", "抖音商城", "小红书", "Amazon", "官方店", "其他"] as const;
+export const PLATFORMS = ["淘宝", "京东", "拼多多", "抖音商城", "小红书", "Amazon", "官方店", "B站", "下厨房", "大众点评", "美团", "高德地图", "抖音", "其他"] as const;
 
 export function getDesireLabel(value: string) {
   return DESIRE_LEVELS.find((d) => d.value === value)?.label ?? "比较想要";
@@ -106,6 +161,11 @@ export function getSharedStatusLabel(value: string) {
 
 export function getDateTypeLabel(value: string) {
   return DATE_TYPES.find((d) => d.value === value)?.label ?? "特别纪念";
+}
+
+export function videoCaption(author?: string, durationSec?: number) {
+  const time = durationSec == null ? "" : Math.floor(durationSec / 60) + ":" + String(durationSec % 60).padStart(2, "0");
+  return [author, time].filter(Boolean).join(" · ");
 }
 
 export function formatPriceRange(min?: number | null, max?: number | null): string {

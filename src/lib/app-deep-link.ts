@@ -22,6 +22,11 @@ function appTarget(target: string, webUrl: string, androidChrome: boolean) {
       return `pinduoduo://com.xunmeng.pinduoduo/goods.html?${searchParams}`;
     case "小红书":
       return pathname.startsWith("/explore/") ? `xhsdiscover://item/${pathname.slice(9)}` : null;
+    case "B站":
+      return "bilibili://video/" + pathname.slice("/video/".length).replace(/^av/, "");
+    case "大众点评":
+      return "dianping://shopinfo?id=" + pathname.slice("/shop/".length);
+    case "抖音":
     case "抖音商城":
       return `snssdk1128://webview?url=${encodeURIComponent(target)}`;
     default:
@@ -52,7 +57,7 @@ export function buildAppDeepLinkPlan(link: ProductLink, ua: string) {
 export async function copyProductLinkText(link: ProductLink, onNotify?: Notify) {
   const plan = buildAppDeepLinkPlan(link, navigator.userAgent);
   if (!plan.webUrl) {
-    onNotify?.("商品链接无效", "error");
+    onNotify?.("链接无效", "error");
     return false;
   }
   try {
@@ -65,7 +70,7 @@ export async function copyProductLinkText(link: ProductLink, onNotify?: Notify) 
   const platform = link.platform || platformFromHostname(new URL(plan.webUrl).hostname);
   onNotify?.(plan.hasShareText
     ? `已复制${platform}口令，打开 ${platform} App 即可查看`
-    : "已复制商品链接，可粘贴到浏览器或对应 App 打开", "success");
+    : "已复制链接，可粘贴到浏览器或对应 App 打开", "success");
   return true;
 }
 
@@ -74,7 +79,7 @@ let cancelPending: (() => void) | undefined;
 export async function openProductLink(link: ProductLink, { onNotify }: { onNotify?: Notify } = {}) {
   cancelPending?.();
   const { webUrl, appUrl, isWeChat } = buildAppDeepLinkPlan(link, navigator.userAgent);
-  if (!webUrl) return onNotify?.("商品链接无效", "error");
+  if (!webUrl) return onNotify?.("链接无效", "error");
   if (isWeChat) {
     if (!await copyProductLinkText(link, onNotify)) window.location.href = webUrl;
     return;

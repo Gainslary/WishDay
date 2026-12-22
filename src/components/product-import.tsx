@@ -64,7 +64,7 @@ export function useProductImport(scope: "SPACE" | "SECRET" = "SPACE") {
   };
   function pasteInTitle(event: React.ClipboardEvent<HTMLInputElement | HTMLTextAreaElement>) {
     const text = event.clipboardData.getData("text/plain");
-    if (extractUrlFromText(text) || /【(?:抖音商城|京东|淘宝|天猫|拼多多|小红书)】/.test(text)) {
+    if (extractUrlFromText(text) || /【(?:抖音商城|京东|淘宝|天猫|拼多多|小红书|抖音|B站|下厨房|大众点评|美团|高德地图)】|发布了一篇小红书|复制打开抖音|哔哩哔哩/.test(text)) {
       event.preventDefault();
       change(text);
     }
@@ -120,7 +120,7 @@ export function ProductImport({ state, mode = "wish" }: {
       <div className="flex items-center justify-between gap-2">
         <span className="flex items-center gap-1.5 text-sm font-semibold">
           <Link2 className="size-4 text-terracotta" />
-          {source.trim() ? label : "从商品链接添加"}
+          {source.trim() ? label : "从链接或分享文案添加"}
         </span>
         {source ? (
           <div className="flex items-center gap-3 text-xs">
@@ -143,7 +143,7 @@ export function ProductImport({ state, mode = "wish" }: {
       </div>
       <Textarea
         ref={field}
-        aria-label="商品链接或分享文案"
+        aria-label="链接或分享文案"
         rows={product.url ? 1 : 2}
         value={compact ? product.url ?? "" : source}
         onFocus={() => setFocused(true)}
@@ -158,24 +158,24 @@ export function ProductImport({ state, mode = "wish" }: {
             e.currentTarget.blur();
           }
         }}
-        placeholder="粘贴链接或整段分享文案，自动填写商品信息"
+        placeholder="粘贴链接或整段分享文案，自动填写信息"
         className={`block text-[13px] leading-5 resize-none border-transparent ${compact ? "whitespace-nowrap overflow-hidden text-ellipsis" : ""}`}
       />
       <div role="status" className="text-xs text-ink-secondary leading-5">
         {!source.trim() ? (
-          help ? "请长按输入框粘贴，或按 Ctrl / ⌘ + V" : "淘宝、拼多多、京东、抖音商城、小红书"
+          help ? "请长按输入框粘贴，或按 Ctrl / ⌘ + V" : "淘宝、京东、拼多多、小红书、B站、下厨房、大众点评、美团、高德地图、抖音等"
         ) : pending ? (
           <span className="flex items-center gap-1.5">
-            <Loader2 className="size-3.5 animate-spin" />正在从商品页补全信息…
+            <Loader2 className="size-3.5 animate-spin" />正在从网页补全信息…
           </span>
         ) : product.notice ? (
           serverNotice()
         ) : product.title ? (
           <>已识别{fields.join("、")}{mode === "secret" && product.price != null ? "，参考价 ¥" + product.price : "，请核对后保存。"}</>
         ) : product.url ? (
-          <>未读到商品名，可以先存链接，或粘贴带名称的完整分享文案。</>
+          <>未读到名称，可以先存链接，或粘贴带名称的完整分享文案。</>
         ) : (
-          <>没有找到商品名或链接，请试试完整分享文案。</>
+          <>没有找到名称或链接，请试试完整分享文案。</>
         )}
       </div>
     </div>

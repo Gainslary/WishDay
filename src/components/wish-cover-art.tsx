@@ -144,7 +144,43 @@ function Suitcase() {
   );
 }
 
+function Storefront() {
+  return (
+    <g transform="rotate(-4 80 66)">
+      <rect x="29" y="40" width="102" height="75" rx="6" fill="#fff5df" />
+      <rect x="41" y="65" width="36" height="32" rx="4" fill="#c5e4df" />
+      <path d="M59 66v30M41 81h36M87 115V69q15-12 30 0v46" fill="#afdcd3" />
+      <circle cx="95" cy="91" r="2" fill="#fff" />
+      <path d="M20 48 34 24h92l14 24Z" fill="#ffccd2" />
+      {Array.from({ length: 6 }, (_, i) => (
+        <path key={i} d={"M" + (20 + i * 20) + " 48h20v3a10 10 0 0 1-20 0Z"} fill={i % 2 ? "#fffefa" : "#fa93a5"} />
+      ))}
+      <path d="M52 24 40 48h20l8-24Zm32 0-4 24h20l-1-24Zm29 0 7 24h20l-14-24Z" fill="#fffefa" />
+      <path d="M80 29C58 16 73 4 80 14c7-10 22 2 0 15Z" fill="#eb8294" />
+    </g>
+  );
+}
+
+function Casserole() {
+  return (
+    <g>
+      <path d="M57 33c-12-12 10-14 0-24m23 20c-10-10 10-14 1-23m22 28c-11-9 9-13 0-22" stroke="#b49282" />
+      <ellipse cx="80" cy="111" rx="53" ry="9" fill="#bcdcd3" />
+      <path d="M29 62C3 47 2 78 33 77m98-15c26-15 27 16-4 15" fill="#f49bad" />
+      <path d="M26 56q3 56 54 56t54-56Z" fill="#ffbcc3" />
+      <ellipse cx="80" cy="56" rx="54" ry="17" fill="#fffefa" />
+      <ellipse cx="80" cy="59" rx="47" ry="12" fill="#f4ceae" strokeWidth="1.5" />
+      <path d="M56 61Q31 59 44 42q14 3 12 19 3-23 19-19-1 18-19 19Z" fill="#afdcd3" />
+      <ellipse cx="99" cy="52" rx="17" ry="12" fill="#fffefa" />
+      <circle cx="99" cy="52" r="6" fill="#ffd492" stroke="none" />
+      <path d="M80 102c-27-17-7-27 0-16 7-11 27-1 0 16Z" fill="#fffefa" />
+    </g>
+  );
+}
+
 const covers = new Map([
+  ["PLACE", { color: "bg-[#e6f4ef]", Art: Storefront }],
+  ["DISH", { color: "bg-[#fbecef]", Art: Casserole }],
   ["数码科技", { color: "bg-[#e9f2fb]", Art: Keyboard }],
   ["服饰鞋包", { color: "bg-[#fbecef]", Art: Pajamas }],
   ["日常小物", { color: "bg-[#e6f4ef]", Art: Jar }],
@@ -155,8 +191,8 @@ const covers = new Map([
   ["体验旅行", { color: "bg-[#e9f2fb]", Art: Suitcase }],
 ]);
 
-export function WishCoverArt({ category }: { category: string }) {
-  const { color, Art } = covers.get(category) ?? { color: "bg-[#f0eefa]", Art: Gift };
+export function WishCoverArt({ category, kind }: { category: string; kind?: string }) {
+  const { color, Art } = covers.get(kind === "PLACE" || kind === "DISH" ? kind : category) ?? { color: "bg-[#f0eefa]", Art: Gift };
   return (
     <div aria-hidden="true" className={`absolute inset-0 flex items-center justify-center ${color} dark:bg-soft`}>
       <svg

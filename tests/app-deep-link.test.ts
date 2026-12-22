@@ -147,3 +147,18 @@ test("模拟浏览器切后台时取消回退，停留前台时回退，微信�
   assert.match(messages[1], /右上角/);
   assert.equal(location.href, taobao);
 });
+
+test("B站、点评、抖音唤起，微信复制与高德 H5 兜底", () => {
+  for (const [url, app] of [
+    ["https://www.bilibili.com/video/BV1xx411c7mD", "bilibili://video/BV1xx411c7mD"],
+    ["https://www.bilibili.com/video/av123", "bilibili://video/123"],
+    ["https://m.dianping.com/shop/Ab123", "dianping://shopinfo?id=Ab123"],
+    ["https://www.douyin.com/video/123", "snssdk1128://webview?url=" + encodeURIComponent("https://www.douyin.com/video/123")],
+    ["https://surl.amap.com/abc", null],
+  ] as const) {
+    assert.equal(buildAppDeepLinkPlan({ url }, ios).appUrl, app);
+    const wechat = buildAppDeepLinkPlan({ url }, ios + " MicroMessenger");
+    assert.equal(wechat.appUrl, null);
+    assert.equal(wechat.copyText, url);
+  }
+});

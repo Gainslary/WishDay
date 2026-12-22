@@ -1,5 +1,9 @@
+import type { WishKind } from "./constants";
 import {
   cleanTitleCandidate,
+  extractLocationFromShareText,
+  suggestKindFromContext,
+  isVideoLink,
   detectPlatform,
   extractPricesFromText,
   extractSpecsFromText,
@@ -20,11 +24,18 @@ export interface ProductHints {
   priceMax: number | null;
   specs: string | null;
   suggestedCategory: string | null;
+  suggestedKind: WishKind | null;
+  location: string | null;
+  ingredients: string[];
+  tutorialText: string | null;
+  author: string | null;
+  durationSec: number | null;
+  isVideoSource: boolean;
 }
 
 // 抖音商品分享卡片在 302 目标中携带结构化数据，价格为分。url_list 是同一张图的多个地址。
 function douyinCard(url: URL) {
-  if (platformFromHostname(url.hostname) !== "抖音商城") return null;
+  if (!["抖音商城", "抖音"].includes(platformFromHostname(url.hostname))) return null;
   const raw = url.searchParams.get("goods_detail");
   if (!raw || raw.length > 16000) return null;
   try {
@@ -103,6 +114,7 @@ export function getProductHints(raw: string): ProductHints {
   const platform = detectPlatform(input);
   const title = extractTitleHintFromShareText(input, link) || query?.title || null;
   const prices = extractPricesFromText(input);
+  const suggestedKind = suggestKindFromContext(platform, title, input);
   return {
     url: url?.href ?? null,
     platform,
@@ -110,7 +122,14 @@ export function getProductHints(raw: string): ProductHints {
     price: prices.price ?? query?.price ?? null,
     priceMax: prices.price != null ? prices.priceMax : query?.priceMax ?? null,
     specs: (extractSpecsFromText(input) || query?.specs || extractSpecsFromText(title ?? ""))?.slice(0, 240) || null,
-    suggestedCategory: suggestCategoryFromTitle(title),
+    suggestedCategory: suggestCategoryFromTitle(title, suggestedKind),
+    suggestedKind,
+    location: extractLocationFromShareText(input),
+    ingredients: [],
+    tutorialText: null,
+    author: null,
+    durationSec: null,
+    isVideoSource: isVideoLink(platform, input),
   };
 }
 

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAuthContext } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { getDesireWeight, safeJsonParseArray, type WishLink } from "@/lib/constants";
+import { getDesireWeight, safeJsonParseArray, safeJsonParseObject, type WishMeta, type WishLink } from "@/lib/constants";
 
 export async function GET(request: Request) {
   const ctx = await getAuthContext();
@@ -55,6 +55,7 @@ export async function GET(request: Request) {
     .slice(0, 8)
     .map((w) => ({
       ...w,
+      meta: safeJsonParseObject<WishMeta>(w.meta, {}),
       images: safeJsonParseArray<string>(w.images),
       links: safeJsonParseArray<WishLink>(w.links),
     }));

@@ -11,6 +11,12 @@ type ProductPage = {
   description: string | null;
   redirectUrl: string | null;
   specs: string | null;
+  ingredients?: string[];
+  tutorialText?: string | null;
+  author?: string | null;
+  location?: string | null;
+  isRecipe?: boolean;
+  isVideo?: boolean;
 };
 
 function object(value: unknown): value is Fields {
@@ -127,7 +133,8 @@ function linkedProduct(parsed: unknown): Fields | undefined {
   const graph = object(parsed) && Array.isArray(parsed["@graph"]) ? parsed["@graph"] : parsed;
   const nodes = (Array.isArray(graph) ? graph : [graph]).filter(object);
   const isProduct = (type: unknown) => typeof type === "string" && /\bProduct(?:Group)?$/i.test(type);
-  const product = nodes.find((node) => {
+  const recipe = nodes.find(node => [node["@type"]].flat().some(t => typeof t === "string" && /\bRecipe$/i.test(t)));
+  const product = recipe ?? nodes.find((node) => {
     const type = node["@type"];
     return Array.isArray(type) ? type.some(isProduct) : isProduct(type);
   });
@@ -136,7 +143,7 @@ function linkedProduct(parsed: unknown): Fields | undefined {
   const byId = new Map(nodes.filter((node) => typeof node["@id"] === "string").map((node) => [node["@id"], node]));
   const resolve = (node: unknown) => object(node) ? byId.get(node["@id"]) ?? node : node;
   const linked = (value: unknown) => Array.isArray(value) ? value.slice(0, 100).map(resolve) : resolve(value);
-  return { ...product, offers: linked(product.offers), image: linked(product.image) };
+  return { ...product, isRecipe: !!recipe, author: linked(product.author), offers: linked(product.offers), image: linked(product.image) };
 }
 
 // 合并同一字段的 snake_case 和 camelCase 拼写。只在选中的商品及其价格节点取价。
@@ -216,6 +223,54 @@ function findProduct(root: Fields, url: URL) {
   return null;
 }
 
+function recipeFields(product: Fields, html: string) {
+  const ingredients: string[] = [];
+  const steps: string[] = [];
+  const plain = (value: string) => decode(value.replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
+  for (const ingredient of [product.recipeIngredient].flat()) {
+    if (ingredients.length >= 60) break;
+    if (typeof ingredient === "string") ingredients.push(...ingredient.split(/\r?\n/, 60).map(plain).filter(Boolean));
+  }
+  function instructions(value: unknown, depth = 0) {
+    if (depth > 6 || steps.length >= 150) return;
+    if (Array.isArray(value)) {
+      for (const entry of value.slice(0, 150)) instructions(entry, depth + 1);
+    } else if (object(value)) {
+      instructions(value.itemListElement ?? value.text ?? value.name, depth + 1);
+    } else if (typeof value === "string") {
+      steps.push(...value.split(/\r?\n/, 150).map(plain).filter(Boolean));
+    }
+  }
+  instructions(product.recipeInstructions);
+  if (html && !ingredients.length) {
+    for (const row of html.matchAll(/<tr\b([^>]{0,500})>([\s\S]{1,4096}?)<\/tr>/gi)) {
+      if (/recipeIngredient|itemprop=["']ingredients|class=["'](?:name|amount)\b/i.test(row[0])) {
+        const line = plain(row[2]);
+        if (line) ingredients.push(line);
+      }
+    }
+    if (!ingredients.length) {
+      for (const row of html.matchAll(/<(?:li|div|span|p)\b[^>]{0,512}itemprop=["'](?:recipeIngredient|ingredients)["'][^>]*>([\s\S]{1,2048}?)<\/(?:li|div|span|p)>/gi)) {
+        const line = plain(row[1]);
+        if (line) ingredients.push(line);
+      }
+    }
+  }
+  if (html && !steps.length) {
+    for (const step of html.matchAll(/<(p|li|div|span)\b[^>]{0,512}(?:class=["'][^"']*\btext\b[^"']*["']|itemprop=["']recipeInstructions["'])[^>]*>([\s\S]{1,4096}?)<\/\1>/gi)) {
+      const line = plain(step[2]);
+      if (line) steps.push(line);
+    }
+  }
+  const author = [product.author].flat()[0];
+  return {
+    isRecipe: true,
+    author: text(object(author) ? author.name : author)?.slice(0, 80) ?? null,
+    ingredients: ingredients.slice(0, 60).map(line => line.slice(0, 120)),
+    tutorialText: steps.map((step, i) => (i + 1) + ". " + step).join("\n").slice(0, 5000) || null,
+  };
+}
+
 export function parseProductPage(html: string, url: URL, platform: string): ProductPage {
   const empty: ProductPage = {
     title: null, images: [], price: null, priceMax: null,
@@ -266,7 +321,7 @@ export function parseProductPage(html: string, url: URL, platform: string): Prod
     if (!raw || raw.length > 800_000) continue;
     if (/application\/ld\+json/i.test(tag[1])) {
       const found = linkedProduct(readState(raw));
-      if (found && !product.name) product = found;
+      if (found && (!product.name || found.isRecipe)) product = found;
     } else if (!state && /^(?:淘宝|京东|拼多多|抖音商城|小红书)$/.test(platform)) {
       const parsed = readState(raw);
       if (object(parsed)) state = findProduct(parsed, url);
@@ -276,7 +331,9 @@ export function parseProductPage(html: string, url: URL, platform: string): Prod
   const item = state?.item ?? {};
   const shortTitle = shortUrl && html.match(/\b(?:var|let|const)\s+title\s*=\s*['"]([^"']{2,150})['"]/i)?.[1];
   const heading = html.match(/<(?:h1|div|span)\b[^>]{0,512}(?:itemprop=["']name["']|class=["'](?:sku-name|product-title|goods-title)["'])[^>]{0,256}>\s*([^<]{2,256})</i)?.[1];
-  const title = titleOf(product.name) ?? state?.title ?? titleOf(meta.get("og:title")) ??
+  const kitchen = platform === "下厨房";
+  const dishName = kitchen && html.match(/<h1\b[^>]*>([\s\S]{1,512}?)<\/h1>/i)?.[1]?.replace(/<[^>]*>/g, "");
+  const title = titleOf(product.name) ?? titleOf(dishName) ?? state?.title ?? titleOf(meta.get("og:title")) ??
     titleOf(meta.get("twitter:title")) ?? titleOf(shortTitle) ?? titleOf(heading) ?? titleOf(documentTitle);
   const description = text(product.description) ?? text(item.desc ?? item.description) ??
     text(meta.get("og:description")) ?? text(meta.get("description"));
@@ -303,6 +360,8 @@ export function parseProductPage(html: string, url: URL, platform: string): Prod
   const specs = Array.from(new Set(variants)).join(" · ") || extractSpecsFromText([title, description].join("\n"));
   return {
     title, images: [...images], price: prices?.price ?? null, priceMax: prices?.priceMax ?? null,
+    ...(product.isRecipe || kitchen ? recipeFields(product, kitchen ? html : "") : {}),
+    ...(platform === "小红书" && (item.type === "video" || meta.has("og:video") || meta.get("og:type")?.startsWith("video")) && { isVideo: true }),
     description, specs, redirectUrl: redirectUrl === url.href ? null : redirectUrl,
   };
 }

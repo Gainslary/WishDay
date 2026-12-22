@@ -54,6 +54,8 @@ model Wish {
   spaceId      String
   ownerId      String
   title        String
+  kind         String    @default("ITEM") // ITEM | PLACE | DISH
+  meta         String    @default("{}")   // JSON string: WishMeta
   coverImage   String?
   images       String    @default("[]")
   priceMin     Float?
@@ -77,6 +79,7 @@ model Wish {
   memories    Memory[]
 
   @@index([spaceId, ownerId, status])
+  @@index([spaceId, kind])
 }
 
 model SecretGiftPlan {

@@ -7,7 +7,7 @@ import { MAX_SHARE_LENGTH } from "@/lib/product-hints";
 import { downloadRemoteImageToLocal } from "@/lib/remote-image";
 
 const parseSchema = z.object({
-  input: z.string().trim().min(1, "请粘贴商品链接或分享文本").max(MAX_SHARE_LENGTH, "分享内容过长，请只粘贴商品链接"),
+  input: z.string().trim().min(1, "请粘贴链接或分享文本").max(MAX_SHARE_LENGTH, "分享内容过长，请只粘贴链接"),
   scope: z.enum(["SPACE", "SECRET"]).default("SPACE"),
 });
 
