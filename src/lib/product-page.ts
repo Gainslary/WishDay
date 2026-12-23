@@ -17,6 +17,7 @@ type ProductPage = {
   location?: string | null;
   isRecipe?: boolean;
   isVideo?: boolean;
+  videoUrl?: string | null;
 };
 
 function object(value: unknown): value is Fields {
@@ -358,10 +359,13 @@ export function parseProductPage(html: string, url: URL, platform: string): Prod
   const variants = [product.color, product.size, item.color, item.size, item.skutext, item.skuprops]
     .map(text).filter((field) => field && field.length <= 60);
   const specs = Array.from(new Set(variants)).join(" · ") || extractSpecsFromText([title, description].join("\n"));
+  const rawVideoUrl = meta.get("og:video:secure_url") ?? meta.get("og:video:url") ?? meta.get("og:video");
+  const videoUrl = webUrl(rawVideoUrl, url)?.href ?? null;
   return {
     title, images: [...images], price: prices?.price ?? null, priceMax: prices?.priceMax ?? null,
     ...(product.isRecipe || kitchen ? recipeFields(product, kitchen ? html : "") : {}),
     ...(platform === "小红书" && (item.type === "video" || meta.has("og:video") || meta.get("og:type")?.startsWith("video")) && { isVideo: true }),
+    ...(videoUrl && { videoUrl }),
     description, specs, redirectUrl: redirectUrl === url.href ? null : redirectUrl,
   };
 }

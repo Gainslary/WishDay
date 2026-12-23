@@ -141,4 +141,18 @@ test("内容直达地址必须来自指定域名和路径", () => {
     ["m.dianping.com/shopinfo?id=Ab123", "m.dianping.com/shop/Ab123"],
   ]) assert.equal(normalizeCanonicalProductUrl("https://" + path), "https://" + expected);
   assert.equal(normalizeCanonicalProductUrl("https://bilibili.com.fake.com/video/av123"), null);
+  assert.equal(
+    normalizeCanonicalProductUrl(
+      "https://www.xiaohongshu.com/login?redirectPath=" +
+        encodeURIComponent("http://www.xiaohongshu.com/discovery/item/698b0e59000000001d0247bf?app_platform=ios")
+    ),
+    "https://www.xiaohongshu.com/explore/698b0e59000000001d0247bf"
+  );
+  assert.equal(
+    normalizeCanonicalProductUrl(
+      "https://www.xiaohongshu.com/login?redirectPath=" +
+        encodeURIComponent("https://evil.example.com/explore/698b0e59000000001d0247bf")
+    ),
+    null
+  );
 });

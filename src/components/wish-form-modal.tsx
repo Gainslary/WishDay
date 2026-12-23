@@ -85,7 +85,8 @@ function WishForm({ initialData, onClose, onSaved }: WishFormProps) {
   const meta = initialData?.meta;
   const [manualLocation, setLocation] = useState(meta?.location);
   const location = manualLocation ?? product.location ?? "";
-  const [sceneTag, setSceneTag] = useState(meta?.sceneTag ?? "");
+  const [manualSceneTag, setSceneTag] = useState(meta?.sceneTag);
+  const sceneTag = manualSceneTag ?? product.sceneTag ?? "";
   const [manualIngredients, setIngredients] = useState(meta?.ingredients?.join("\n") || undefined);
   const ingredientsInput = manualIngredients ?? product.ingredients.join("\n");
   const ingredients = ingredientsInput.split(/[\r\n、]+/).map(s => s.trim()).filter(Boolean);
@@ -118,7 +119,8 @@ function WishForm({ initialData, onClose, onSaved }: WishFormProps) {
   const [desireLevel, setDesireLevel] = useState(initialData?.desireLevel || "MODERATE");
   const [needType, setNeedType] = useState(initialData?.needType || "GIFT");
   const status = initialData?.status || "WISHING";
-  const [reason, setReason] = useState(initialData?.reason ?? "");
+  const [manualReason, setReason] = useState(initialData?.reason ?? undefined);
+  const reason = manualReason ?? product.reason ?? "";
   const [expectedDate, setExpectedDate] = useState(initialData?.expectedDate ?? "");
   const [visibility, setVisibility] = useState<"PARTNER" | "PRIVATE">(
     initialData?.visibility === "PRIVATE" ? "PRIVATE" : "PARTNER"

@@ -24,6 +24,13 @@ export interface ParsedLinkResult extends ProductHints {
   fetchedLive: boolean;
   extractedFields: string[];
   notice: string;
+  sceneTag?: string | null;
+  reason?: string | null;
+  videoUrl?: string | null;
+  aiEnhanced?: boolean;
+  aiModel?: string | null;
+  coverCropBox?: [number, number, number, number] | null;
+  coverImageIndex?: number | null;
 }
 
 function decodePage(body: Buffer, contentType: string) {
@@ -34,7 +41,9 @@ function decodePage(body: Buffer, contentType: string) {
     : body.toString("utf8");
 }
 
-export function describeProduct(result: ProductHints & Pick<ParsedLinkResult, "coverImage" | "blockReason">) {
+export function describeProduct(
+  result: ProductHints & Pick<ParsedLinkResult, "coverImage" | "blockReason" | "sceneTag" | "aiEnhanced">
+) {
   const extractedFields: string[] = [];
   const content = result.suggestedKind === "DISH" || result.suggestedKind === "PLACE" ||
     result.isVideoSource || (result.platform === "小红书" && !result.url?.includes("goods-detail"));
@@ -42,30 +51,34 @@ export function describeProduct(result: ProductHints & Pick<ParsedLinkResult, "c
   if (result.ingredients.length) extractedFields.push("食材清单");
   if (result.tutorialText) extractedFields.push("做法步骤");
   if (result.location) extractedFields.push("地点");
+  if (result.sceneTag) extractedFields.push("场景");
   if (result.isVideoSource) extractedFields.push(result.suggestedKind === "DISH" ? "视频教程" : "视频");
   if (result.price != null) extractedFields.push("参考价格");
   if (result.specs) extractedFields.push("规格");
   if (result.suggestedCategory) extractedFields.push("分类");
   if (result.coverImage) extractedFields.push("封面图");
   if (result.url) extractedFields.push(content ? "链接" : "购买链接");
+  const prefix = result.aiEnhanced ? "AI 已识别" : "已识别";
   const blockReason = result.blockReason ?? (result.url && !result.coverImage ? "NO_IMAGE" : null);
   if (content) {
     const reason = blockReason ? describeBlockReason(blockReason, result.platform)
       .replace("商品主图", "封面图").replace("商品页", "页面").replace("商品已下架", "内容已移除") : "";
-    const notice = [extractedFields.length ? "已识别" + extractedFields.join("、") : "未读取到内容",
-      reason, !result.title ? "可先保存链接" : "请核对后保存"].filter(Boolean).join("，") + "。";
+    const notice = [extractedFields.length ? prefix + extractedFields.join("、") : "未读取到内容",
+      reason, !result.title ? (result.url ? "可先保存链接" : "请补充名称") : "请核对后保存"].filter(Boolean).join("，") + "。";
     return { extractedFields, notice, blockReason };
   }
   const notice = blockReason
-    ? "已识别" + extractedFields.join("、") + "；" + describeBlockReason(blockReason, result.platform) + "。" +
-      (!result.title ? "可先保存链接。" : "") +
+    ? prefix + extractedFields.join("、") + "；" + describeBlockReason(blockReason, result.platform) + "。" +
+      (!result.title ? (result.url ? "可先保存链接。" : "") : "") +
       (!result.coverImage ? "可传截图或粘贴图片链接。" : "") +
       (result.price == null ? "价格可手动填写。" : "")
     : result.title
-    ? `已识别${extractedFields.join("、")}，${result.price == null ? "未读到价格，可手动填写。" : "请核对后保存。"}`
+    ? `${prefix}${extractedFields.join("、")}，${result.price == null ? "未读到价格，可手动填写。" : "请核对后保存。"}`
     : result.url
     ? "未读到商品名，可直接保存链接，或换成带商品名的完整分享文案。"
-    : "请粘贴完整的商品分享文案或填写名称。";
+    : result.coverImage
+    ? "已上传图片，可补充名称后保存。"
+    : "请粘贴完整的商品分享文案、上传截图或填写名称。";
   return { extractedFields, notice, blockReason };
 }
 
@@ -210,6 +223,7 @@ export async function parseProductShareInput(
       result.author = page.author ?? result.author;
       result.location = page.location ?? result.location;
       if (page.isVideo) result.isVideoSource = true;
+      if (page.videoUrl) result.videoUrl = page.videoUrl;
       if (page.title && !(hasImage && query.title) && (!page.redirectUrl || !result.title)) {
         result.title = page.title;
       }

@@ -15,7 +15,8 @@ export interface DownloadedRemoteImage {
 }
 
 // 排除 CDN 以图片 MIME 返回的错误页面。
-function matchesImageType(body: Buffer, ext: string) {
+export function matchesImageType(body: Buffer, ext: string) {
+  if (body.length < 12) return false;
   switch (ext) {
     case ".jpg": return body.readUInt16BE(0) === 0xffd8;
     case ".png": return body.readUInt32BE(0) === 0x89504e47;

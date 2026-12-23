@@ -312,6 +312,13 @@ export function normalizeCanonicalProductUrl(rawUrl: string | null | undefined, 
   if (/(^|\.)xiaohongshu\.com$/.test(host)) {
     const match = path.match(/^\/(explore|discovery\/item|goods-detail)\/([A-Za-z0-9_-]{8,64})\/?$/);
     if (match) return `https://www.xiaohongshu.com/${match[1] === "goods-detail" ? "goods-detail" : "explore"}/${match[2]}`;
+    if (/^\/login\/?$/i.test(path)) {
+      const redirect = parseProductHttpUrl(query.get("redirectPath"));
+      if (redirect && /(^|\.)xiaohongshu\.com$/.test(redirect.hostname)) {
+        const inner = redirect.pathname.match(/^\/(explore|discovery\/item|goods-detail)\/([A-Za-z0-9_-]{8,64})\/?$/);
+        if (inner) return `https://www.xiaohongshu.com/${inner[1] === "goods-detail" ? "goods-detail" : "explore"}/${inner[2]}`;
+      }
+    }
   }
   if (host === "haohuo.jinritemai.com" && /^\/views\/product\/(item\d*|detail)\/?$/.test(path) && /^\d+$/.test(id)) {
     return `https://haohuo.jinritemai.com/views/product/item2?id=${id}`;
